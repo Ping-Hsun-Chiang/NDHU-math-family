@@ -45,6 +45,13 @@ export default defineConfig([
     },
   },
   {
+    // Tests assert on values they have just arranged; `!` keeps them readable.
+    files: ['**/*.test.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-non-null-assertion': 'off',
+    },
+  },
+  {
     files: ['**/*.{js,mjs}'],
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },
