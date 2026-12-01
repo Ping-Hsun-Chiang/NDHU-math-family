@@ -1,11 +1,14 @@
-import { LogIn, Menu } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { useState } from 'react'
-import { Link, NavLink } from 'react-router'
+import { NavLink } from 'react-router'
 
+import { AccountMenu } from '@/components/layout/AccountMenu'
 import { SiteLogo } from '@/components/layout/SiteLogo'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { PUBLIC_NAV, SITE } from '@/config/site'
+import { useMyAccount } from '@/features/auth/queries'
+import { useSignOut } from '@/features/auth/use-sign-out'
 import { cn } from '@/lib/utils'
 
 function navLinkClass({ isActive }: { isActive: boolean }) {
@@ -19,6 +22,11 @@ function navLinkClass({ isActive }: { isActive: boolean }) {
 
 export function SiteHeader() {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const { isSignedIn, account } = useMyAccount()
+  const handleSignOut = useSignOut()
+  const close = () => {
+    setMobileOpen(false)
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
@@ -34,12 +42,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <Button asChild variant="outline" size="sm" className="hidden md:inline-flex">
-            <Link to="/login">
-              <LogIn />
-              系友登入
-            </Link>
-          </Button>
+          <AccountMenu />
 
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
@@ -58,22 +61,37 @@ export function SiteHeader() {
                     to={item.to}
                     end={item.end}
                     className={navLinkClass}
-                    onClick={() => {
-                      setMobileOpen(false)
-                    }}
+                    onClick={close}
                   >
                     {item.label}
                   </NavLink>
                 ))}
-                <NavLink
-                  to="/login"
-                  className={navLinkClass}
-                  onClick={() => {
-                    setMobileOpen(false)
-                  }}
-                >
-                  系友登入
-                </NavLink>
+                {isSignedIn ? (
+                  <>
+                    <NavLink to="/portal" className={navLinkClass} onClick={close}>
+                      系友中心
+                    </NavLink>
+                    {account?.is_super_admin ? (
+                      <NavLink to="/admin" className={navLinkClass} onClick={close}>
+                        管理後台
+                      </NavLink>
+                    ) : null}
+                    <button
+                      type="button"
+                      className={navLinkClass({ isActive: false })}
+                      onClick={() => {
+                        close()
+                        void handleSignOut()
+                      }}
+                    >
+                      <span className="block text-left">登出</span>
+                    </button>
+                  </>
+                ) : (
+                  <NavLink to="/login" className={navLinkClass} onClick={close}>
+                    系友登入
+                  </NavLink>
+                )}
               </nav>
             </SheetContent>
           </Sheet>
