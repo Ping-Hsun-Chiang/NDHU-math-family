@@ -33,7 +33,7 @@ import {
   saveRelationship,
 } from '@/features/admin/admin-api'
 import { adminKeys } from '@/features/admin/keys'
-import { relationshipProblem } from '@/features/portal/request-api'
+import { relationshipProblem } from '@/features/public/rules'
 import type { PublicMember } from '@/features/public/api'
 import { toUserMessage } from '@/lib/errors'
 import { formatYear } from '@/lib/format'

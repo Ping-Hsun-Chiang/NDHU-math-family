@@ -28,7 +28,7 @@ export default function AdminOverviewPage() {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title="系統總覽" description="正式資料與待處理申請的概況。" />
+      <PageHeader title="系統總覽" description="族譜資料與待處理留言的概況。" />
       {overview.isError ? (
         <ErrorState error={overview.error} />
       ) : overview.isPending ? (
@@ -36,34 +36,15 @@ export default function AdminOverviewPage() {
       ) : (
         <>
           <section className="grid gap-3">
-            <h2 className="font-semibold">待審核申請</h2>
+            <h2 className="font-semibold">待處理</h2>
             <div className="grid gap-4 sm:grid-cols-3">
-              <Tile
-                label="身分認領"
-                value={overview.data.pendingBindings}
-                to="/admin/reviews?tab=binding"
-              />
-              <Tile
-                label="個人資料"
-                value={overview.data.pendingProfiles}
-                to="/admin/reviews?tab=profile"
-              />
-              <Tile
-                label="直屬關係"
-                value={overview.data.pendingRelationships}
-                to="/admin/reviews?tab=relationship"
-              />
+              <Tile label="未處理的留言" value={overview.data.newFeedback} to="/admin/feedback" />
             </div>
           </section>
           <section className="grid gap-3">
-            <h2 className="font-semibold">正式資料</h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Tile label="系友（未刪除）" value={overview.data.members} to="/admin/members" />
-              <Tile
-                label="停用中的系友"
-                value={overview.data.inactiveMembers}
-                to="/admin/members?state=inactive"
-              />
+            <h2 className="font-semibold">族譜資料</h2>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Tile label="系友" value={overview.data.members} to="/admin/members" />
               <Tile label="家族" value={overview.data.families} to="/admin/families" />
               <Tile
                 label="直屬關係"

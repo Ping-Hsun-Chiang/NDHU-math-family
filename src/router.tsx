@@ -27,20 +27,19 @@ export const routes: RouteObject[] = [
       },
       { path: 'login', lazy: page(() => import('@/features/auth/LoginPage')) },
       { path: 'auth/callback', lazy: page(() => import('@/features/auth/AuthCallbackPage')) },
-      { path: 'portal/*', lazy: page(() => import('@/features/portal/PortalPage')) },
+      { path: 'feedback', lazy: page(() => import('@/features/feedback/FeedbackPage')) },
       {
         path: 'admin',
         lazy: page(() => import('@/features/admin/AdminLayout')),
         children: [
           { index: true, lazy: page(() => import('@/features/admin/AdminOverviewPage')) },
-          { path: 'reviews', lazy: page(() => import('@/features/admin/ReviewCenterPage')) },
+          { path: 'feedback', lazy: page(() => import('@/features/admin/FeedbackAdminPage')) },
           { path: 'members', lazy: page(() => import('@/features/admin/MembersAdminPage')) },
           { path: 'families', lazy: page(() => import('@/features/admin/FamiliesAdminPage')) },
           {
             path: 'relationships',
             lazy: page(() => import('@/features/admin/RelationshipsAdminPage')),
           },
-          { path: 'accounts', lazy: page(() => import('@/features/admin/AccountsAdminPage')) },
           { path: 'data', lazy: page(() => import('@/features/admin/DataAdminPage')) },
           { path: 'logs', lazy: page(() => import('@/features/admin/LogsAdminPage')) },
         ],

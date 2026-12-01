@@ -9,7 +9,6 @@ export interface ExistingData {
     name: string
     student_year: number
     family_id: string
-    deleted_at: string | null
   }[]
   relationships: { senior_id: string; junior_id: string }[]
 }
@@ -35,7 +34,6 @@ export interface ImportPayload {
     name: string
     student_year: string
     family: string
-    is_active?: boolean
   }[]
   relationships: { senior: string; junior: string }[]
 }
@@ -122,13 +120,10 @@ export function validateImport(files: ImportFiles, existing: ExistingData): Impo
   // Members --------------------------------------------------------------------
   const nodes = new Map<string, Node>()
   for (const m of existing.members) {
-    if (m.deleted_at) continue
     nodes.set(m.id, { key: m.id, name: m.name, year: m.student_year, familyKey: m.family_id })
   }
   const existingSignature = new Set(
-    existing.members
-      .filter((m) => !m.deleted_at)
-      .map((m) => `${m.name}|${m.student_year}|${m.family_id}`),
+    existing.members.map((m) => `${m.name}|${m.student_year}|${m.family_id}`),
   )
   const fileSignature = new Map<string, number>()
   const refs = new Map<string, string>()
@@ -173,11 +168,6 @@ export function validateImport(files: ImportFiles, existing: ExistingData): Impo
         ok = false
       }
     }
-    const isActive = parseBool(row.is_active)
-    if (row.is_active && isActive === undefined) {
-      errors.push({ file: 'members.csv', row: line, message: 'is_active 只能是 true 或 false' })
-      ok = false
-    }
     if (!ok || !familyKey) return
 
     const signature = `${name}|${year}|${familyKey}`
@@ -207,7 +197,6 @@ export function validateImport(files: ImportFiles, existing: ExistingData): Impo
       name,
       student_year: yearText,
       family: row.family ?? '',
-      ...(isActive === undefined ? {} : { is_active: isActive }),
     })
   })
 

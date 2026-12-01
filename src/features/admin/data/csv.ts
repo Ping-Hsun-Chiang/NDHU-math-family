@@ -36,6 +36,6 @@ export function download(filename: string, content: string, type = 'text/csv;cha
 
 export const TEMPLATES = {
   families: { columns: ['id', 'name', 'description', 'is_active'] },
-  members: { columns: ['id', 'ref', 'name', 'student_year', 'family', 'is_active'] },
+  members: { columns: ['id', 'ref', 'name', 'student_year', 'family'] },
   relationships: { columns: ['senior', 'junior'] },
 } as const

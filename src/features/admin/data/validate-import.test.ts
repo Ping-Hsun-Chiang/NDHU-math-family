@@ -13,13 +13,12 @@ const existing: ExistingData = {
     { id: OTHER, name: '乙家' },
   ],
   members: [
-    { id: SENIOR, name: '學長', student_year: 100, family_id: FAMILY, deleted_at: null },
+    { id: SENIOR, name: '學長', student_year: 100, family_id: FAMILY },
     {
       id: 'a0000000-0000-4000-8000-000000000002',
       name: '乙家人',
       student_year: 101,
       family_id: OTHER,
-      deleted_at: null,
     },
   ],
   relationships: [],

@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { fetchAccounts, fetchAdminLogs } from '@/features/admin/admin-api'
+import { fetchAdminLogs } from '@/features/admin/admin-api'
 import { adminKeys } from '@/features/admin/keys'
 import { changedFields } from '@/features/admin/log-utils'
 import { formatDateTime, formatNumber } from '@/lib/format'
@@ -23,12 +23,7 @@ const TARGETS: Record<string, string> = {
   members: '系友',
   families: '家族',
   relationships: '直屬關係',
-  member_private_info: '內部資料',
-  member_account_bindings: '帳號綁定',
-  user_roles: '帳號權限',
-  account_binding_requests: '認領申請',
-  member_change_requests: '個人資料申請',
-  relationship_change_requests: '直屬關係申請',
+  admins: '管理員',
   import: '資料匯入',
 }
 
@@ -36,12 +31,8 @@ function actionLabel(action: string): string {
   if (action === 'insert') return '新增'
   if (action === 'update') return '修改'
   if (action === 'delete') return '刪除'
-  if (action.endsWith(':approve')) return '核准'
-  if (action.endsWith(':reject')) return '拒絕'
-  if (action.endsWith(':needs_revision')) return '退回補件'
-  if (action === 'bind_account') return '綁定帳號'
-  if (action === 'unbind_account') return '解除綁定'
   if (action === 'import_batch') return 'CSV 匯入'
+  if (action === 'restore_backup') return '還原備份'
   return action
 }
 
@@ -52,9 +43,7 @@ export default function LogsAdminPage() {
     queryKey: adminKeys.logs(target, page),
     queryFn: () => fetchAdminLogs({ targetType: target, page, pageSize: PAGE_SIZE }),
   })
-  const accounts = useQuery({ queryKey: adminKeys.accounts(), queryFn: fetchAccounts })
-  const who = (id: string | null) =>
-    id ? (accounts.data?.find((a) => a.user_id === id)?.email ?? id) : '系統'
+  const who = (id: string | null) => (id ? '管理員' : '系統')
   const pageCount = Math.max(1, Math.ceil((logs.data?.total ?? 0) / PAGE_SIZE))
 
   return (

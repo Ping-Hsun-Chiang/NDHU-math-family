@@ -28,7 +28,7 @@ const FILE_LABEL: Record<FileKey, string> = {
 const COLUMN_HELP: Record<FileKey, string> = {
   families: 'id（更新既有家族時填）、name（必填）、description、is_active（true / false）',
   members:
-    'id（更新既有系友時填）、ref（本批次代號，供 relationships.csv 引用）、name、student_year（民國年級別）、family（家族名稱或 id）、is_active',
+    'id（更新既有系友時填）、ref（本批次代號，供 relationships.csv 引用）、name、student_year（民國年級別）、family（家族名稱或 id）',
   relationships: 'senior、junior：填系友 id 或 members.csv 的 ref',
 }
 
@@ -95,10 +95,12 @@ export default function DataAdminPage() {
         download(
           `members-${stamp}.csv`,
           toCsv(
-            members
-              .filter((m) => !m.deleted_at)
-              .map((m) => ({ ...m, family: familyName.get(m.family_id) ?? m.family_id, ref: '' })),
-            ['id', 'ref', 'name', 'student_year', 'family', 'is_active'],
+            members.map((m) => ({
+              ...m,
+              family: familyName.get(m.family_id) ?? m.family_id,
+              ref: '',
+            })),
+            ['id', 'ref', 'name', 'student_year', 'family'],
           ),
         )
       } else {

@@ -1,12 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { PageHeader } from '@/components/common/PageHeader'
 import { EmptyState, ErrorState, ListSkeleton } from '@/components/common/QueryState'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -29,7 +28,7 @@ import {
   fetchAdminMembers,
   fetchAllFamilies,
   type MemberRow,
-  setMemberDeleted,
+  deleteMember,
 } from '@/features/admin/admin-api'
 import { adminKeys } from '@/features/admin/keys'
 import { MemberEditorDialog } from '@/features/admin/MemberEditorDialog'
@@ -38,25 +37,16 @@ import { formatNumber, formatYear } from '@/lib/format'
 
 const ALL = 'all'
 const PAGE_SIZE = 50
-const STATES: { value: NonNullable<AdminMemberQuery['state']>; label: string }[] = [
-  { value: 'active', label: '有效' },
-  { value: 'inactive', label: '停用' },
-  { value: 'deleted', label: '已刪除' },
-  { value: 'all', label: '全部' },
-]
-
 export default function MembersAdminPage() {
   const [params, setParams] = useSearchParams()
   const queryClient = useQueryClient()
-  const stateParam = params.get('state')
-  const state = STATES.find((s) => s.value === stateParam)?.value ?? 'active'
   const familyId = params.get('family')
   const page = Math.max(1, Number(params.get('page')) || 1)
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(params.get('q') ?? '')
   const [editing, setEditing] = useState<MemberRow | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
 
-  const query: AdminMemberQuery = { search, familyId, state, page, pageSize: PAGE_SIZE }
+  const query: AdminMemberQuery = { search, familyId, page, pageSize: PAGE_SIZE }
   const members = useQuery({
     queryKey: adminKeys.members(query),
     queryFn: () => fetchAdminMembers(query),
@@ -64,11 +54,10 @@ export default function MembersAdminPage() {
   const families = useQuery({ queryKey: adminKeys.families(), queryFn: fetchAllFamilies })
   const familyName = (id: string) => families.data?.find((f) => f.id === id)?.name ?? '—'
 
-  const toggleDeleted = useMutation({
-    mutationFn: ({ id, deleted }: { id: string; deleted: boolean }) =>
-      setMemberDeleted(id, deleted),
-    onSuccess: async (_, { deleted }) => {
-      toast.success(deleted ? '已刪除（可在「已刪除」中還原）' : '已還原')
+  const remove = useMutation({
+    mutationFn: deleteMember,
+    onSuccess: async () => {
+      toast.success('已刪除系友與其直屬關係')
       await queryClient.invalidateQueries({ queryKey: adminKeys.all })
       await queryClient.invalidateQueries({ queryKey: ['public'] })
     },
@@ -95,7 +84,7 @@ export default function MembersAdminPage() {
     <div className="grid gap-6">
       <PageHeader
         title="人員管理"
-        description="新增、修改、停用或刪除系友。刪除為軟刪除，可隨時還原。"
+        description="新增、修改或刪除系友。刪除系友會一併刪除其直屬關係。"
         actions={
           <Button
             onClick={() => {
@@ -140,23 +129,6 @@ export default function MembersAdminPage() {
             ))}
           </SelectContent>
         </Select>
-        <Select
-          value={state}
-          onValueChange={(v) => {
-            setParam('state', v === 'active' ? null : v)
-          }}
-        >
-          <SelectTrigger className="w-32" aria-label="狀態">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {STATES.map((s) => (
-              <SelectItem key={s.value} value={s.value}>
-                {s.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
       </div>
 
       {members.isError ? (
@@ -175,7 +147,6 @@ export default function MembersAdminPage() {
                   <TableHead>姓名</TableHead>
                   <TableHead>級別</TableHead>
                   <TableHead>家族</TableHead>
-                  <TableHead>狀態</TableHead>
                   <TableHead className="text-right">操作</TableHead>
                 </TableRow>
               </TableHeader>
@@ -185,16 +156,6 @@ export default function MembersAdminPage() {
                     <TableCell className="font-medium">{m.name}</TableCell>
                     <TableCell>{formatYear(m.student_year)}</TableCell>
                     <TableCell>{familyName(m.family_id)}</TableCell>
-                    <TableCell className="space-x-1">
-                      {m.deleted_at ? (
-                        <Badge variant="destructive">已刪除</Badge>
-                      ) : m.is_active ? (
-                        <Badge variant="secondary">有效</Badge>
-                      ) : (
-                        <Badge variant="outline">停用</Badge>
-                      )}
-                      {m.auth_user_id ? <Badge variant="outline">已綁定帳號</Badge> : null}
-                    </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
                       <Button
                         variant="ghost"
@@ -207,30 +168,20 @@ export default function MembersAdminPage() {
                         <Pencil />
                         編輯
                       </Button>
-                      {m.deleted_at ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            toggleDeleted.mutate({ id: m.id, deleted: false })
-                          }}
-                        >
-                          <RotateCcw />
-                          還原
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive"
-                          onClick={() => {
-                            toggleDeleted.mutate({ id: m.id, deleted: true })
-                          }}
-                        >
-                          <Trash2 />
-                          刪除
-                        </Button>
-                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive"
+                        disabled={remove.isPending}
+                        onClick={() => {
+                          if (window.confirm(`確定要刪除「${m.name}」與其所有直屬關係嗎？`)) {
+                            remove.mutate(m.id)
+                          }
+                        }}
+                      >
+                        <Trash2 />
+                        刪除
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))}

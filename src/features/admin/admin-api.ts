@@ -4,82 +4,41 @@
  */
 import type { Database, Json } from '@/lib/database.types'
 import { collectPages, escapeLike, isUuid } from '@/features/public/api'
-import type { RequestStatus } from '@/lib/status'
 import { getSupabase } from '@/lib/supabase'
 
 type Tables = Database['public']['Tables']
 export type MemberRow = Tables['members']['Row']
 export type FamilyRow = Tables['families']['Row']
-export type PrivateInfoRow = Tables['member_private_info']['Row']
-/** admin_list_accounts row; left-joined columns can be NULL (generated types say otherwise). */
-export interface AccountRow {
-  user_id: string
-  email: string | null
-  email_confirmed_at: string | null
-  created_at: string
-  last_sign_in_at: string | null
-  role: Database['public']['Enums']['app_role'] | null
-  member_id: string | null
-  member_name: string | null
-}
-export type ReviewDecision = 'approve' | 'reject' | 'needs_revision'
-
+export type FeedbackRow = Tables['feedback']['Row']
 // ---------------------------------------------------------------------------
 // Overview
 // ---------------------------------------------------------------------------
 
 export interface AdminOverview {
-  pendingBindings: number
-  pendingProfiles: number
-  pendingRelationships: number
+  newFeedback: number
   members: number
-  inactiveMembers: number
   families: number
   relationships: number
-}
-
-async function countPending(
-  table: 'account_binding_requests' | 'member_change_requests' | 'relationship_change_requests',
-): Promise<number> {
-  const { count, error } = await getSupabase()
-    .from(table)
-    .select('id', { count: 'exact', head: true })
-    .eq('status', 'pending')
-  if (error) throw error
-  return count ?? 0
 }
 
 export async function fetchAdminOverview(): Promise<AdminOverview> {
   const supabase = getSupabase()
   const head = { count: 'exact', head: true } as const
-  const [
-    pendingBindings,
-    pendingProfiles,
-    pendingRelationships,
-    membersResult,
-    inactiveResult,
-    familiesResult,
-    relationshipsResult,
-  ] = await Promise.all([
-    countPending('account_binding_requests'),
-    countPending('member_change_requests'),
-    countPending('relationship_change_requests'),
-    supabase.from('members').select('id', head).is('deleted_at', null),
-    supabase.from('members').select('id', head).is('deleted_at', null).eq('is_active', false),
+  const results = await Promise.all([
+    supabase.from('feedback').select('id', head).eq('status', 'new'),
+    supabase.from('members').select('id', head),
     supabase.from('families').select('id', head),
     supabase.from('relationships').select('id', head),
   ])
-  for (const result of [membersResult, inactiveResult, familiesResult, relationshipsResult]) {
+  for (const result of results) {
     if (result.error) throw result.error
   }
+  const [feedback, members, families, relationships] = results.map((r) => r.count ?? 0)
   return {
-    pendingBindings,
-    pendingProfiles,
-    pendingRelationships,
-    members: membersResult.count ?? 0,
-    inactiveMembers: inactiveResult.count ?? 0,
-    families: familiesResult.count ?? 0,
-    relationships: relationshipsResult.count ?? 0,
+    newFeedback: feedback ?? 0,
+    members: members ?? 0,
+    families: families ?? 0,
+    relationships: relationships ?? 0,
   }
 }
 
@@ -119,8 +78,6 @@ export async function deleteFamily(id: string): Promise<void> {
 export interface AdminMemberQuery {
   search?: string
   familyId?: string | null
-  year?: number | null
-  state?: 'active' | 'inactive' | 'deleted' | 'all'
   page?: number
   pageSize?: number
 }
@@ -134,20 +91,6 @@ export async function fetchAdminMembers(
   const search = query.search?.trim()
   if (search) request = request.ilike('name', `%${escapeLike(search)}%`)
   if (query.familyId && isUuid(query.familyId)) request = request.eq('family_id', query.familyId)
-  if (query.year != null) request = request.eq('student_year', query.year)
-  switch (query.state ?? 'active') {
-    case 'active':
-      request = request.is('deleted_at', null).eq('is_active', true)
-      break
-    case 'inactive':
-      request = request.is('deleted_at', null).eq('is_active', false)
-      break
-    case 'deleted':
-      request = request.not('deleted_at', 'is', null)
-      break
-    default:
-      break
-  }
   const from = (page - 1) * pageSize
   const {
     data,
@@ -181,10 +124,6 @@ export interface MemberInput {
   name: string
   student_year: number
   family_id: string
-  introduction: string | null
-  show_photo: boolean
-  show_introduction: boolean
-  is_active: boolean
 }
 
 export async function saveMember(id: string | undefined, input: MemberInput): Promise<string> {
@@ -199,31 +138,9 @@ export async function saveMember(id: string | undefined, input: MemberInput): Pr
   return data.id
 }
 
-export async function setMemberDeleted(id: string, deleted: boolean): Promise<void> {
-  const { error } = await getSupabase()
-    .from('members')
-    .update({ deleted_at: deleted ? new Date().toISOString() : null })
-    .eq('id', id)
-  if (error) throw error
-}
-
-export async function fetchPrivateInfo(memberId: string): Promise<PrivateInfoRow | null> {
-  const { data, error } = await getSupabase()
-    .from('member_private_info')
-    .select('*')
-    .eq('member_id', memberId)
-    .maybeSingle()
-  if (error) throw error
-  return data
-}
-
-export async function savePrivateInfo(
-  memberId: string,
-  info: { student_number: string | null; contact_email: string | null; admin_note: string | null },
-): Promise<void> {
-  const { error } = await getSupabase()
-    .from('member_private_info')
-    .upsert({ member_id: memberId, ...info }, { onConflict: 'member_id' })
+/** Deleting a member also deletes their relationships (ON DELETE CASCADE). */
+export async function deleteMember(id: string): Promise<void> {
+  const { error } = await getSupabase().from('members').delete().eq('id', id)
   if (error) throw error
 }
 
@@ -237,7 +154,6 @@ export interface AdminRelationship {
   juniorId: string
   senior: Pick<MemberRow, 'id' | 'name' | 'student_year'> | null
   junior: Pick<MemberRow, 'id' | 'name' | 'student_year'> | null
-  updatedAt: string
 }
 
 export async function fetchFamilyRelationships(familyId: string): Promise<AdminRelationship[]> {
@@ -248,7 +164,7 @@ export async function fetchFamilyRelationships(familyId: string): Promise<AdminR
     supabase
       .from('relationships')
       .select(
-        'id, senior_id, junior_id, updated_at, senior:members!relationships_senior_id_fkey!inner(id, name, student_year, family_id), junior:members!relationships_junior_id_fkey(id, name, student_year)',
+        'id, senior_id, junior_id, senior:members!relationships_senior_id_fkey!inner(id, name, student_year, family_id), junior:members!relationships_junior_id_fkey(id, name, student_year)',
       )
       .eq('senior.family_id', familyId)
       .order('id')
@@ -261,7 +177,6 @@ export async function fetchFamilyRelationships(familyId: string): Promise<AdminR
       juniorId: r.junior_id,
       senior: { id: r.senior.id, name: r.senior.name, student_year: r.senior.student_year },
       junior: r.junior,
-      updatedAt: r.updated_at,
     }))
     .sort(
       (a, b) =>
@@ -289,167 +204,40 @@ export async function deleteRelationship(id: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Accounts & bindings
+// Feedback inbox
 // ---------------------------------------------------------------------------
 
-export async function fetchAccounts(): Promise<AccountRow[]> {
-  const { data, error } = await getSupabase().rpc('admin_list_accounts')
+export type FeedbackStatus = 'new' | 'done'
+
+export async function fetchFeedback(status: FeedbackStatus): Promise<FeedbackRow[]> {
+  const { data, error } = await getSupabase()
+    .from('feedback')
+    .select('*')
+    .eq('status', status)
+    .order('created_at', { ascending: false })
+    .limit(200)
   if (error) throw error
   return data
 }
 
-export async function bindAccount(memberId: string, userId: string): Promise<void> {
-  const { error } = await getSupabase().rpc('admin_bind_account', {
-    p_member_id: memberId,
-    p_user_id: userId,
-  })
-  if (error) throw error
-}
-
-export async function unbindAccount(memberId: string): Promise<void> {
-  const { error } = await getSupabase().rpc('admin_unbind_account', { p_member_id: memberId })
-  if (error) throw error
-}
-
-// ---------------------------------------------------------------------------
-// Review center
-// ---------------------------------------------------------------------------
-
-export type ReviewKind = 'binding' | 'profile' | 'relationship'
-
-export interface BindingReviewItem {
-  kind: 'binding'
-  id: string
-  requesterId: string
-  memberId: string
-  message: string
-  status: RequestStatus
-  reviewerNote: string | null
-  reviewedAt: string | null
-  createdAt: string
-}
-
-export interface ProfileReviewItem {
-  kind: 'profile'
-  id: string
-  requesterId: string
-  memberId: string
-  requestType: string
-  currentData: Record<string, unknown>
-  proposedData: Record<string, unknown>
-  reason: string
-  status: RequestStatus
-  reviewerNote: string | null
-  reviewedAt: string | null
-  createdAt: string
-}
-
-export interface RelationshipReviewItem {
-  kind: 'relationship'
-  id: string
-  requesterId: string
-  requestType: 'add' | 'update' | 'delete'
-  relationshipId: string | null
-  seniorId: string
-  juniorId: string
-  currentData: Record<string, unknown> | null
-  reason: string
-  status: RequestStatus
-  reviewerNote: string | null
-  reviewedAt: string | null
-  createdAt: string
-}
-
-function asRecord(value: Json): Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : {}
-}
-
-export async function fetchBindingReviews(status: RequestStatus): Promise<BindingReviewItem[]> {
-  const { data, error } = await getSupabase()
-    .from('account_binding_requests')
-    .select('*')
-    .eq('status', status)
-    .order('created_at', { ascending: true })
-  if (error) throw error
-  return data.map((r) => ({
-    kind: 'binding',
-    id: r.id,
-    requesterId: r.requester_id,
-    memberId: r.member_id,
-    message: r.message,
-    status: r.status,
-    reviewerNote: r.reviewer_note,
-    reviewedAt: r.reviewed_at,
-    createdAt: r.created_at,
-  }))
-}
-
-export async function fetchProfileReviews(status: RequestStatus): Promise<ProfileReviewItem[]> {
-  const { data, error } = await getSupabase()
-    .from('member_change_requests')
-    .select('*')
-    .eq('status', status)
-    .order('created_at', { ascending: true })
-  if (error) throw error
-  return data.map((r) => ({
-    kind: 'profile',
-    id: r.id,
-    requesterId: r.requester_id,
-    memberId: r.member_id,
-    requestType: r.request_type,
-    currentData: asRecord(r.current_data),
-    proposedData: asRecord(r.proposed_data),
-    reason: r.reason,
-    status: r.status,
-    reviewerNote: r.reviewer_note,
-    reviewedAt: r.reviewed_at,
-    createdAt: r.created_at,
-  }))
-}
-
-export async function fetchRelationshipReviews(
-  status: RequestStatus,
-): Promise<RelationshipReviewItem[]> {
-  const { data, error } = await getSupabase()
-    .from('relationship_change_requests')
-    .select('*')
-    .eq('status', status)
-    .order('created_at', { ascending: true })
-  if (error) throw error
-  return data.map((r) => ({
-    kind: 'relationship',
-    id: r.id,
-    requesterId: r.requester_id,
-    requestType: r.request_type as 'add' | 'update' | 'delete',
-    relationshipId: r.relationship_id,
-    seniorId: r.senior_id,
-    juniorId: r.junior_id,
-    currentData: r.current_data === null ? null : asRecord(r.current_data),
-    reason: r.reason,
-    status: r.status,
-    reviewerNote: r.reviewer_note,
-    reviewedAt: r.reviewed_at,
-    createdAt: r.created_at,
-  }))
-}
-
-export async function reviewRequest(
-  kind: ReviewKind,
-  requestId: string,
-  decision: ReviewDecision,
-  note: string,
+export async function setFeedbackStatus(
+  id: string,
+  status: FeedbackStatus,
+  adminId: string,
 ): Promise<void> {
-  const fn =
-    kind === 'binding'
-      ? 'admin_review_binding_request'
-      : kind === 'profile'
-        ? 'admin_review_member_change_request'
-        : 'admin_review_relationship_change_request'
-  const { error } = await getSupabase().rpc(fn, {
-    p_request_id: requestId,
-    p_decision: decision,
-    p_note: note,
-  })
+  const { error } = await getSupabase()
+    .from('feedback')
+    .update(
+      status === 'done'
+        ? { status, handled_at: new Date().toISOString(), handled_by: adminId }
+        : { status, handled_at: null, handled_by: null },
+    )
+    .eq('id', id)
+  if (error) throw error
+}
+
+export async function deleteFeedback(id: string): Promise<void> {
+  const { error } = await getSupabase().from('feedback').delete().eq('id', id)
   if (error) throw error
 }
 
@@ -489,13 +277,9 @@ export interface BackupFile {
   tables: {
     families: FamilyRow[]
     members: MemberRow[]
-    member_private_info: PrivateInfoRow[]
     relationships: Tables['relationships']['Row'][]
-    user_roles: Tables['user_roles']['Row'][]
-    member_account_bindings: Tables['member_account_bindings']['Row'][]
-    account_binding_requests: Tables['account_binding_requests']['Row'][]
-    member_change_requests: Tables['member_change_requests']['Row'][]
-    relationship_change_requests: Tables['relationship_change_requests']['Row'][]
+    admins: Tables['admins']['Row'][]
+    feedback: FeedbackRow[]
     admin_logs: AdminLogRow[]
   }
 }
