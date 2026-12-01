@@ -342,6 +342,12 @@ isOneToOne: false
             "admin_bind_account":
 { Args: { "p_member_id": string,"p_user_id": string }; Returns: undefined
                            },
+"admin_export_backup":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_import_batch":
+{ Args: { "p_payload": Json }; Returns: Json
+                           },
 "admin_list_accounts":
 { Args: Record<PropertyKey, never>; Returns: {
               "created_at": string,"email": string,"email_confirmed_at": string,"last_sign_in_at": string,"member_id": string,"member_name": string,"role": Database["public"]['Enums']["app_role"],"user_id": string
