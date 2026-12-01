@@ -16,7 +16,6 @@ vi.mock('@/features/public/api', async (importOriginal) => {
     fetchMember: vi.fn(),
     fetchMemberRelations: vi.fn(),
     fetchFamilyGraph: vi.fn(),
-    fetchPhotoUrls: vi.fn(),
   }
 })
 
@@ -40,7 +39,6 @@ beforeEach(() => {
   vi.mocked(api.fetchMember).mockResolvedValue(null)
   vi.mocked(api.fetchMemberRelations).mockResolvedValue({ seniors: [], juniors: [] })
   vi.mocked(api.fetchFamilyGraph).mockResolvedValue({ members: [], relationships: [] })
-  vi.mocked(api.fetchPhotoUrls).mockResolvedValue({})
 })
 
 describe('routes', () => {
@@ -54,23 +52,17 @@ describe('routes', () => {
   it.each([
     ['/families', '家族'],
     ['/members', '系友名錄'],
-    ['/login', '系友登入'],
+    ['/login', '管理員登入'],
+    ['/feedback', '資料更正 / 留言'],
   ])('lazy-loads %s', async (path, heading) => {
     renderRoute(path)
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeVisible()
   })
 
-  it('sends signed-out visitors from the portal to the login page', async () => {
-    const { router } = renderRoute('/portal')
-    expect(await screen.findByRole('heading', { level: 1, name: '系友登入' })).toBeVisible()
-    expect(router.state.location.pathname).toBe('/login')
-    expect(router.state.location.search).toBe('?next=%2Fportal')
-  })
-
   it('sends signed-out visitors from the admin area to the login page', async () => {
-    const { router } = renderRoute('/admin/reviews')
-    expect(await screen.findByRole('heading', { level: 1, name: '系友登入' })).toBeVisible()
-    expect(router.state.location.search).toBe('?next=%2Fadmin%2Freviews')
+    const { router } = renderRoute('/admin/feedback')
+    expect(await screen.findByRole('heading', { level: 1, name: '管理員登入' })).toBeVisible()
+    expect(router.state.location.search).toBe('?next=%2Fadmin%2Ffeedback')
   })
 
   it('shows not-found state for an unknown member', async () => {

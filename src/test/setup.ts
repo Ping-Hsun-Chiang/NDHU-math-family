@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 
 // jsdom does not implement scrolling; React Router's ScrollRestoration calls it.
@@ -12,6 +12,9 @@ globalThis.ResizeObserver = vi.fn(function ResizeObserverStub() {
 Element.prototype.hasPointerCapture = () => false
 Element.prototype.releasePointerCapture = () => undefined
 Element.prototype.scrollIntoView = () => undefined
+
+// Lazy routes can take over a second to load when every test file runs in parallel.
+configure({ asyncUtilTimeout: 3000 })
 
 afterEach(() => {
   cleanup()
