@@ -152,3 +152,28 @@ test('admin imports csv, sees errors first, then exports a backup', async ({ bro
   const file = await downloadPromise
   expect(file.suggestedFilename()).toMatch(/^ndhu-math-family-backup-.*\.json$/)
 })
+
+test('admin manages relationships and the database enforces the rules', async ({ browser }) => {
+  const admin = await browser.newPage()
+  await signIn(admin, 'admin@example.test')
+  await admin.goto('./admin/relationships')
+  await admin.getByRole('combobox', { name: '家族' }).click()
+  await admin.getByRole('option', { name: '示範・數論家' }).click()
+  const rows = admin.locator('tbody tr')
+  await expect(rows.first()).toBeVisible()
+  const before = await rows.count()
+  expect(before).toBeGreaterThan(5)
+
+  // Same-year relationship is rejected by the client pre-check (and the DB).
+  const seniorPicker = admin.getByLabel('直屬學長姐')
+  const juniorPicker = admin.getByLabel('直屬學弟妹')
+  const firstRow = (await rows.first().innerText()).split('\t')
+  const seniorName = firstRow[0]?.replace(/（.*$/, '') ?? ''
+  await seniorPicker.fill(seniorName)
+  await admin.getByRole('option').first().click()
+  await juniorPicker.fill(seniorName)
+  await admin.getByRole('option').first().click()
+  await admin.getByRole('button', { name: '新增' }).click()
+  await expect(admin.getByText(/不能將自己設為自己的直屬|級別必須早於/)).toBeVisible()
+  await expect(rows).toHaveCount(before)
+})
