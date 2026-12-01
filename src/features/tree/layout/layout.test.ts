@@ -114,24 +114,31 @@ describe('computeLayout: generational rows', () => {
     expect(layout.nodes.size).toBe(0)
   })
 
-  it('lays out 1,000 members within a reasonable time without overlap', async () => {
+  it('lays out a 1,000-member family with many disconnected groups quickly', async () => {
+    // Shaped like real data: unknown seniors split the family into many groups,
+    // some juniors have two seniors, some edges skip a year.
     const nodes: TreeNodeInput[] = []
     const edges: TreeEdgeInput[] = []
     let seed = 42
     const rand = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31
-    for (let year = 0; year < 20; year += 1) {
-      for (let i = 0; i < 50; i += 1) {
+    const pick = () => Math.floor(rand() * 71)
+    for (let year = 0; year < 14; year += 1) {
+      for (let i = 0; i < 71; i += 1) {
         const id = `m${year}-${i}`
         nodes.push(n(id, 100 + year))
-        if (year > 0 && rand() > 0.1) {
-          edges.push(e(`m${year - 1}-${Math.floor(rand() * 50)}`, id))
-        }
+        const roll = rand()
+        if (year === 0 || roll < 0.12) continue
+        const seniorYear = year > 1 && rand() > 0.85 ? year - 2 : year - 1
+        const first = pick()
+        edges.push(e(`m${seniorYear}-${first}`, id))
+        const second = pick()
+        if (roll > 0.8 && second !== first) edges.push(e(`m${seniorYear}-${second}`, id))
       }
     }
     const started = performance.now()
     const layout = await layoutOf({ nodes, edges })
     const elapsed = performance.now() - started
-    expect(layout.nodes.size).toBe(1000)
+    expect(layout.nodes.size).toBe(994)
     expect(elapsed).toBeLessThan(5_000)
   }, 30_000)
 })
