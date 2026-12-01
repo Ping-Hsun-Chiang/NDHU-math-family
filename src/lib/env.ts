@@ -1,5 +1,3 @@
-import { z } from 'zod'
-
 /** Decode the payload of a JWT without verifying it (used only for a safety check). */
 function decodeJwtRole(token: string): string | null {
   const payload = token.split('.')[1]
@@ -24,24 +22,40 @@ export function isSecretKey(key: string): boolean {
   return key.startsWith('sb_secret_') || decodeJwtRole(key) === 'service_role'
 }
 
-const envSchema = z.object({
-  VITE_SUPABASE_URL: z.url({ error: 'VITE_SUPABASE_URL 必須是有效的網址' }),
-  VITE_SUPABASE_ANON_KEY: z
-    .string()
-    .min(1, 'VITE_SUPABASE_ANON_KEY 不可為空')
-    .refine((key) => !isSecretKey(key), {
-      error: 'VITE_SUPABASE_ANON_KEY 不可使用 service role / secret key',
-    }),
-})
-
-export type PublicEnv = z.infer<typeof envSchema>
+export interface PublicEnv {
+  VITE_SUPABASE_URL: string
+  VITE_SUPABASE_ANON_KEY: string
+}
 
 export type EnvResult = { ok: true; env: PublicEnv } | { ok: false; errors: string[] }
 
+/** Hand-written validation keeps a schema library out of the initial bundle. */
 export function parseEnv(source: Record<string, unknown>): EnvResult {
-  const result = envSchema.safeParse(source)
-  if (result.success) return { ok: true, env: result.data }
-  return { ok: false, errors: result.error.issues.map((issue) => issue.message) }
+  const errors: string[] = []
+  const url = source.VITE_SUPABASE_URL
+  const key = source.VITE_SUPABASE_ANON_KEY
+
+  let validUrl = false
+  if (typeof url === 'string') {
+    try {
+      const parsed = new URL(url)
+      validUrl = parsed.protocol === 'https:' || parsed.protocol === 'http:'
+    } catch {
+      validUrl = false
+    }
+  }
+  if (!validUrl) errors.push('VITE_SUPABASE_URL 必須是有效的網址')
+
+  if (typeof key !== 'string' || key.length === 0) {
+    errors.push('VITE_SUPABASE_ANON_KEY 不可為空')
+  } else if (isSecretKey(key)) {
+    errors.push('VITE_SUPABASE_ANON_KEY 不可使用 service role / secret key')
+  }
+
+  if (errors.length > 0 || typeof url !== 'string' || typeof key !== 'string') {
+    return { ok: false, errors }
+  }
+  return { ok: true, env: { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: key } }
 }
 
 export const env = parseEnv(import.meta.env)
