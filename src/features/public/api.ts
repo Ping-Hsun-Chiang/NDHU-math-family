@@ -197,6 +197,17 @@ export async function fetchMembersByIds(ids: readonly string[]): Promise<PublicM
   return data.map(toPublicMember)
 }
 
+/** Raw relationship rows that involve one member (ids are needed for change requests). */
+export async function fetchMemberEdges(memberId: string): Promise<PublicRelationship[]> {
+  if (!isUuid(memberId)) return []
+  const { data, error } = await getSupabase()
+    .from('public_relationships')
+    .select('*')
+    .or(`senior_id.eq.${memberId},junior_id.eq.${memberId}`)
+  if (error) throw error
+  return data.map(toPublicRelationship)
+}
+
 export interface MemberRelations {
   seniors: PublicMember[]
   juniors: PublicMember[]
