@@ -63,3 +63,16 @@ test('profile locates the member in the tree', async ({ page }) => {
   await expect(page).toHaveURL(/focus=/)
   await expect(page.getByRole('complementary', { name: '選取的系友' })).toBeVisible()
 })
+
+test('no Content-Security-Policy violations on public pages', async ({ page }) => {
+  const violations: string[] = []
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) violations.push(message.text())
+  })
+  for (const path of ['./', './families', './members', './tree']) {
+    await page.goto(path)
+    await page.waitForLoadState('networkidle')
+  }
+  await expect(page.getByLabel('家族族譜圖')).toBeVisible()
+  expect(violations).toEqual([])
+})
