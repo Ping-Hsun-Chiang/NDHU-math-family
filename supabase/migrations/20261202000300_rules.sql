@@ -196,6 +196,11 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- Restoring a backup keeps rows exactly as exported.
+  if coalesce(current_setting('app.restoring', true), '') = 'on' then
+    return new;
+  end if;
+
   -- Visitors cannot pre-mark their message as handled.
   new.status := 'new';
   new.handled_at := null;

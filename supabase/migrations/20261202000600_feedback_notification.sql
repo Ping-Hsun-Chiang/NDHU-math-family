@@ -35,7 +35,8 @@ declare
   member_label text;
   body text;
 begin
-  if api_key is null or notify_to is null then
+  if api_key is null or notify_to is null
+     or coalesce(current_setting('app.restoring', true), '') = 'on' then
     return null;
   end if;
 
