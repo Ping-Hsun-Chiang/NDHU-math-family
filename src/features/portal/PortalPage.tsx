@@ -1,14 +1,22 @@
+import { useQuery } from '@tanstack/react-query'
 import { BadgeCheck, Clock, ShieldCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { PageContainer, PageHeader } from '@/components/common/PageHeader'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import type { MyAccount } from '@/features/auth/api'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import type { MyAccount, MyMember } from '@/features/auth/api'
 import { RequireSignIn } from '@/features/auth/guards'
 import { BindingSection } from '@/features/portal/BindingSection'
+import { memberRequestsKey } from '@/features/portal/keys'
+import { ProfileRequestForm } from '@/features/portal/ProfileRequestForm'
+import { RelationshipRequestForm } from '@/features/portal/RelationshipRequestForm'
+import { fetchMyMemberRequests } from '@/features/portal/request-api'
+import { RequestHistory } from '@/features/portal/RequestHistory'
 import { formatYear } from '@/lib/format'
 
 function AccountStatus({ account }: { account: MyAccount }) {
@@ -69,11 +77,81 @@ function AccountStatus({ account }: { account: MyAccount }) {
   )
 }
 
+function hasMember(account: MyAccount): account is MyAccount & { member: MyMember } {
+  return account.member !== null
+}
+
+function MemberRequests({ account }: { account: MyAccount & { member: MyMember } }) {
+  const memberRequests = useQuery({ queryKey: memberRequestsKey, queryFn: fetchMyMemberRequests })
+  const openProfile = memberRequests.data?.find(
+    (r) => r.status === 'pending' || r.status === 'needs_revision',
+  )
+
+  if (!account.is_verified_member) {
+    return (
+      <Alert>
+        <AlertTitle>帳號尚未驗證</AlertTitle>
+        <AlertDescription>綁定已存在，但帳號尚未取得系友權限，請聯絡管理員。</AlertDescription>
+      </Alert>
+    )
+  }
+
+  return (
+    <Tabs defaultValue="profile">
+      <TabsList className="w-full sm:w-auto">
+        <TabsTrigger value="profile">個人資料申請</TabsTrigger>
+        <TabsTrigger value="relationship">直屬關係申請</TabsTrigger>
+        <TabsTrigger value="history">申請紀錄</TabsTrigger>
+      </TabsList>
+      <TabsContent value="profile" className="mt-4">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">申請修改個人資料</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {openProfile ? (
+              <Alert>
+                <AlertTitle>
+                  {openProfile.status === 'pending' ? '已有申請審核中' : '有申請需要補件'}
+                </AlertTitle>
+                <AlertDescription>
+                  {openProfile.status === 'pending'
+                    ? '同一時間只能有一筆個人資料申請，請等待審核完成。'
+                    : '請到「申請紀錄」補件並重新送出。'}
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <ProfileRequestForm account={account} />
+            )}
+          </CardContent>
+        </Card>
+      </TabsContent>
+      <TabsContent value="relationship" className="mt-4">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">申請新增、修改或刪除直屬關係</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <RelationshipRequestForm member={account.member} />
+          </CardContent>
+        </Card>
+      </TabsContent>
+      <TabsContent value="history" className="mt-4">
+        <RequestHistory account={account} />
+      </TabsContent>
+    </Tabs>
+  )
+}
+
 export function PortalContent({ account }: { account: MyAccount }) {
   return (
     <div className="mt-8 grid gap-6">
       <AccountStatus account={account} />
-      {account.member ? null : <BindingSection account={account} />}
+      {hasMember(account) ? (
+        <MemberRequests account={account} />
+      ) : (
+        <BindingSection account={account} />
+      )}
     </div>
   )
 }
