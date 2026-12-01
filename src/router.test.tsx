@@ -55,11 +55,17 @@ describe('routes', () => {
     ['/families', '家族'],
     ['/members', '系友名錄'],
     ['/login', '系友登入'],
-    ['/portal', '系友中心'],
     ['/admin', '管理後台'],
   ])('lazy-loads %s', async (path, heading) => {
     renderRoute(path)
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeVisible()
+  })
+
+  it('sends signed-out visitors from the portal to the login page', async () => {
+    const { router } = renderRoute('/portal')
+    expect(await screen.findByRole('heading', { level: 1, name: '系友登入' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/login')
+    expect(router.state.location.search).toBe('?next=%2Fportal')
   })
 
   it('shows not-found state for an unknown member', async () => {
