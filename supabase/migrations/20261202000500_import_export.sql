@@ -6,7 +6,7 @@
 -- Payload (built by the admin UI from CSV files):
 -- {
 --   "families":      [{ "id"?, "name", "description"?, "is_active"? }],
---   "members":       [{ "id"?, "ref"?, "name", "student_year", "family", "is_active"? }],
+--   "members":       [{ "id"?, "ref"?, "name", "student_year", "family" }],
 --   "relationships": [{ "senior", "junior" }]   -- member id or a `ref` from members
 -- }
 --
@@ -14,6 +14,22 @@
 -- IMPORT_INVALID (detail names the file, row and reason) and nothing is written.
 -- Integrity triggers (same family, year order, cycles, duplicates) still apply.
 -- ---------------------------------------------------------------------------
+create function private.write_admin_log(
+  p_action text,
+  p_target_type text,
+  p_target_id uuid,
+  p_old jsonb,
+  p_new jsonb
+)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into public.admin_logs (admin_id, action, target_type, target_id, old_data, new_data)
+  values (auth.uid(), p_action, p_target_type, p_target_id, p_old, p_new);
+$$;
+
 create function private.import_fail(p_where text, p_reason text)
 returns void
 language plpgsql
@@ -61,7 +77,7 @@ declare
   location text;
   inserted boolean;
 begin
-  perform private.assert_super_admin();
+  perform private.assert_admin();
   if jsonb_typeof(p_payload) <> 'object' then
     perform private.import_fail('匯入資料', '格式錯誤');
   end if;
@@ -138,21 +154,15 @@ begin
         update public.members
         set name = btrim(item ->> 'name'),
             student_year = (item ->> 'student_year')::smallint,
-            family_id = v_family_id,
-            is_active = coalesce((item ->> 'is_active')::boolean, true)
+            family_id = v_family_id
         where id = v_member_id;
         if not found then
           perform private.import_fail(location, '找不到 id 為 ' || (item ->> 'id') || ' 的系友');
         end if;
         counts := jsonb_set(counts, '{members_updated}', to_jsonb((counts ->> 'members_updated')::int + 1));
       else
-        insert into public.members (name, student_year, family_id, is_active)
-        values (
-          btrim(item ->> 'name'),
-          (item ->> 'student_year')::smallint,
-          v_family_id,
-          coalesce((item ->> 'is_active')::boolean, true)
-        )
+        insert into public.members (name, student_year, family_id)
+        values (btrim(item ->> 'name'), (item ->> 'student_year')::smallint, v_family_id)
         returning id into v_member_id;
         counts := jsonb_set(counts, '{members_created}', to_jsonb((counts ->> 'members_created')::int + 1));
       end if;
@@ -224,26 +234,21 @@ comment on function public.admin_import_batch(jsonb) is
 create function public.admin_export_backup()
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
 begin
-  perform private.assert_super_admin();
+  perform private.assert_admin();
   return jsonb_build_object(
     'format', 'ndhu-math-family-backup',
-    'version', 1,
+    'version', 2,
     'exported_at', now(),
     'tables', jsonb_build_object(
       'families', (select coalesce(jsonb_agg(t order by t.name), '[]') from public.families t),
       'members', (select coalesce(jsonb_agg(t order by t.student_year, t.name), '[]') from public.members t),
-      'member_private_info', (select coalesce(jsonb_agg(t), '[]') from public.member_private_info t),
       'relationships', (select coalesce(jsonb_agg(t order by t.created_at), '[]') from public.relationships t),
-      'user_roles', (select coalesce(jsonb_agg(t), '[]') from public.user_roles t),
-      'member_account_bindings', (select coalesce(jsonb_agg(t), '[]') from public.member_account_bindings t),
-      'account_binding_requests', (select coalesce(jsonb_agg(t order by t.created_at), '[]') from public.account_binding_requests t),
-      'member_change_requests', (select coalesce(jsonb_agg(t order by t.created_at), '[]') from public.member_change_requests t),
-      'relationship_change_requests', (select coalesce(jsonb_agg(t order by t.created_at), '[]') from public.relationship_change_requests t),
+      'admins', (select coalesce(jsonb_agg(t), '[]') from public.admins t),
+      'feedback', (select coalesce(jsonb_agg(t order by t.created_at), '[]') from public.feedback t),
       'admin_logs', (select coalesce(jsonb_agg(t order by t.created_at), '[]') from public.admin_logs t)
     )
   );

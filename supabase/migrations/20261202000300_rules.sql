@@ -1,8 +1,36 @@
--- Data-integrity triggers. These run for every writer (admin UI, RPCs, CSV import, SQL),
--- so the rules cannot be bypassed by any client.
+-- Permission helper and data-integrity rules. Triggers apply to every writer
+-- (admin UI, CSV import, SQL), so the rules cannot be bypassed.
 --
--- Error convention: `message` is a stable machine code the frontend maps to text,
--- `detail` is a human-readable Traditional Chinese explanation.
+-- Error convention: `message` is a stable code the frontend maps to text,
+-- `detail` is a Traditional Chinese explanation.
+
+-- ---------------------------------------------------------------------------
+-- Permissions
+-- ---------------------------------------------------------------------------
+create function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.admins where user_id = (select auth.uid()));
+$$;
+
+comment on function public.is_admin() is '目前登入者是否為管理員';
+
+create function private.assert_admin()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'FORBIDDEN' using errcode = '42501', detail = '只有管理員可以執行此操作';
+  end if;
+end;
+$$;
 
 -- ---------------------------------------------------------------------------
 -- updated_at
@@ -14,25 +42,16 @@ set search_path = ''
 as $$
 begin
   new.updated_at := clock_timestamp();
+  new.created_at := old.created_at;
   return new;
 end;
 $$;
 
 create trigger families_touch_updated_at before update on public.families
   for each row execute function private.touch_updated_at();
-create trigger member_private_info_touch_updated_at before update on public.member_private_info
-  for each row execute function private.touch_updated_at();
-create trigger relationships_touch_updated_at before update on public.relationships
-  for each row execute function private.touch_updated_at();
-create trigger account_binding_requests_touch_updated_at before update on public.account_binding_requests
-  for each row execute function private.touch_updated_at();
-create trigger member_change_requests_touch_updated_at before update on public.member_change_requests
-  for each row execute function private.touch_updated_at();
-create trigger relationship_change_requests_touch_updated_at before update on public.relationship_change_requests
-  for each row execute function private.touch_updated_at();
 
 -- ---------------------------------------------------------------------------
--- members: version, updated_at, and consistency with existing relationships
+-- members: keep existing relationships valid when family or 級 changes
 -- ---------------------------------------------------------------------------
 create function private.members_before_update()
 returns trigger
@@ -43,43 +62,27 @@ as $$
 declare
   conflict_count integer;
 begin
-  -- Only profile data counts as a change for optimistic locking; the
-  -- auth_user_id mirror maintained by the binding trigger does not.
-  if (new.name, new.student_year, new.family_id, new.photo_url, new.introduction,
-      new.show_photo, new.show_introduction, new.is_active, new.deleted_at)
-     is distinct from
-     (old.name, old.student_year, old.family_id, old.photo_url, old.introduction,
-      old.show_photo, old.show_introduction, old.is_active, old.deleted_at) then
-    new.version := old.version + 1;
-  else
-    new.version := old.version;
-  end if;
   new.updated_at := clock_timestamp();
   new.created_at := old.created_at;
 
-  -- Changing family would turn every existing relationship into a cross-family one.
   if new.family_id is distinct from old.family_id then
     select count(*) into conflict_count
     from public.relationships r
     where r.senior_id = new.id or r.junior_id = new.id;
-
     if conflict_count > 0 then
       raise exception 'MEMBER_FAMILY_HAS_RELATIONSHIPS'
         using errcode = '23514',
-              detail = format('此系友仍有 %s 筆直屬關係，請先移除這些關係再變更家族', conflict_count);
+              detail = format('此系友仍有 %s 筆直屬關係，請先刪除這些關係再變更家族', conflict_count);
     end if;
   end if;
 
-  -- Changing year must keep every senior strictly earlier than every junior.
   if new.student_year is distinct from old.student_year then
     if exists (
-      select 1
-      from public.relationships r
+      select 1 from public.relationships r
       join public.members s on s.id = r.senior_id
       where r.junior_id = new.id and s.student_year >= new.student_year
     ) or exists (
-      select 1
-      from public.relationships r
+      select 1 from public.relationships r
       join public.members j on j.id = r.junior_id
       where r.senior_id = new.id and j.student_year <= new.student_year
     ) then
@@ -97,11 +100,10 @@ create trigger members_before_update before update on public.members
   for each row execute function private.members_before_update();
 
 -- ---------------------------------------------------------------------------
--- relationships: same family, active members, year order, no cycles
+-- relationships: same family, 級 order, no cycles
 -- ---------------------------------------------------------------------------
 
--- True when adding senior -> junior would close a cycle (junior already reaches senior).
--- `ignore_id` excludes the row being updated.
+-- True when senior -> junior would close a cycle (junior already reaches senior).
 create function private.relationship_creates_cycle(
   p_senior_id uuid,
   p_junior_id uuid,
@@ -124,8 +126,6 @@ as $$
   select exists (select 1 from descendants where id = p_senior_id);
 $$;
 
--- Validates a proposed senior -> junior pair and raises a coded error when invalid.
--- Shared by the trigger, request submission and CSV import.
 create function private.validate_relationship_pair(
   p_senior_id uuid,
   p_junior_id uuid,
@@ -146,27 +146,18 @@ begin
 
   select * into senior from public.members where id = p_senior_id;
   select * into junior from public.members where id = p_junior_id;
-
   if senior.id is null or junior.id is null then
     raise exception 'REL_MEMBER_NOT_FOUND' using errcode = '23503', detail = '直屬關係中的系友不存在';
   end if;
-
-  if not senior.is_active or senior.deleted_at is not null
-     or not junior.is_active or junior.deleted_at is not null then
-    raise exception 'REL_MEMBER_INACTIVE' using errcode = '23514', detail = '只能為有效的系友建立直屬關係';
-  end if;
-
   if senior.family_id <> junior.family_id then
     raise exception 'REL_CROSS_FAMILY' using errcode = '23514', detail = '不允許跨家族建立直屬關係';
   end if;
-
   if senior.student_year >= junior.student_year then
     raise exception 'REL_YEAR_ORDER'
       using errcode = '23514', detail = '直屬學長姐的級別必須早於學弟妹，同級不能互為直屬';
   end if;
 
-  -- Serialize relationship writes within a family so two concurrent transactions
-  -- cannot each pass the cycle check and together form a cycle.
+  -- Serialize writes per family so concurrent inserts cannot jointly form a cycle.
   perform pg_advisory_xact_lock(hashtextextended('relationships:' || senior.family_id::text, 0));
 
   if private.relationship_creates_cycle(p_senior_id, p_junior_id, p_ignore_id) then
@@ -186,9 +177,7 @@ begin
     new.created_at := old.created_at;
   end if;
   perform private.validate_relationship_pair(
-    new.senior_id,
-    new.junior_id,
-    case when tg_op = 'UPDATE' then old.id end
+    new.senior_id, new.junior_id, case when tg_op = 'UPDATE' then old.id end
   );
   return new;
 end;
@@ -198,33 +187,39 @@ create trigger relationships_before_write before insert or update on public.rela
   for each row execute function private.relationships_before_write();
 
 -- ---------------------------------------------------------------------------
--- member_account_bindings -> members.auth_user_id mirror
+-- feedback: anonymous inserts are always "new" and lightly rate-limited
 -- ---------------------------------------------------------------------------
-create function private.sync_member_auth_user()
+create function private.feedback_before_insert()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
 begin
-  if tg_op in ('UPDATE', 'DELETE') then
-    update public.members set auth_user_id = null
-    where id = old.member_id and auth_user_id = old.user_id;
+  -- Visitors cannot pre-mark their message as handled.
+  new.status := 'new';
+  new.handled_at := null;
+  new.handled_by := null;
+  new.created_at := now();
+  new.sender_name := nullif(btrim(new.sender_name), '');
+  new.contact := nullif(btrim(new.contact), '');
+  new.message := btrim(new.message);
+
+  -- Simple flood protection for a public form.
+  if (select count(*) from public.feedback where created_at > now() - interval '10 minutes') >= 30 then
+    raise exception 'FEEDBACK_RATE_LIMIT'
+      using errcode = 'P0001', detail = '目前留言太多，請稍後再試';
   end if;
-  if tg_op in ('INSERT', 'UPDATE') then
-    update public.members set auth_user_id = new.user_id where id = new.member_id;
-  end if;
-  return null;
+  return new;
 end;
 $$;
 
-create trigger member_account_bindings_sync after insert or update or delete
-  on public.member_account_bindings
-  for each row execute function private.sync_member_auth_user();
+create trigger feedback_before_insert before insert on public.feedback
+  for each row execute function private.feedback_before_insert();
 
 -- ---------------------------------------------------------------------------
--- Audit: every write to official data by a signed-in user lands in admin_logs.
--- Bulk operations can set `app.skip_row_audit = on` locally and log one summary row.
+-- Audit: every change to official data is logged. Bulk imports can set
+-- `app.skip_row_audit = on` locally and write one summary row instead.
 -- ---------------------------------------------------------------------------
 create function private.audit_row_change()
 returns trigger
@@ -235,31 +230,19 @@ as $$
 declare
   old_row jsonb;
   new_row jsonb;
-  key_column text;
 begin
   if coalesce(current_setting('app.skip_row_audit', true), '') = 'on' then
     return null;
   end if;
-
-  if tg_op in ('UPDATE', 'DELETE') then
-    old_row := to_jsonb(old);
-  end if;
-  if tg_op in ('INSERT', 'UPDATE') then
-    new_row := to_jsonb(new);
-  end if;
-
-  key_column := case tg_table_name
-    when 'member_private_info' then 'member_id'
-    when 'user_roles' then 'user_id'
-    else 'id'
-  end;
+  if tg_op in ('UPDATE', 'DELETE') then old_row := to_jsonb(old); end if;
+  if tg_op in ('INSERT', 'UPDATE') then new_row := to_jsonb(new); end if;
 
   insert into public.admin_logs (admin_id, action, target_type, target_id, old_data, new_data)
   values (
     auth.uid(),
     lower(tg_op),
     tg_table_name,
-    (coalesce(new_row, old_row) ->> key_column)::uuid,
+    (coalesce(new_row, old_row) ->> case tg_table_name when 'admins' then 'user_id' else 'id' end)::uuid,
     old_row,
     new_row
   );
@@ -271,16 +254,11 @@ create trigger families_audit after insert or update or delete on public.familie
   for each row execute function private.audit_row_change();
 create trigger members_audit after insert or update or delete on public.members
   for each row execute function private.audit_row_change();
-create trigger member_private_info_audit after insert or update or delete on public.member_private_info
-  for each row execute function private.audit_row_change();
 create trigger relationships_audit after insert or update or delete on public.relationships
   for each row execute function private.audit_row_change();
-create trigger member_account_bindings_audit after insert or update or delete on public.member_account_bindings
-  for each row execute function private.audit_row_change();
-create trigger user_roles_audit after insert or update or delete on public.user_roles
+create trigger admins_audit after insert or update or delete on public.admins
   for each row execute function private.audit_row_change();
 
--- Logs are append-only, even for the table owner acting through the API.
 create function private.reject_log_mutation()
 returns trigger
 language plpgsql
@@ -295,3 +273,6 @@ create trigger admin_logs_immutable before update or delete on public.admin_logs
   for each row execute function private.reject_log_mutation();
 
 revoke all on all functions in schema private from public;
+revoke all on function public.is_admin() from public;
+grant execute on function public.is_admin() to anon, authenticated;
+grant execute on function private.assert_admin() to authenticated;
