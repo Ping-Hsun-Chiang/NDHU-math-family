@@ -7,7 +7,7 @@ describe('toUserMessage', () => {
     expect(toUserMessage({ message: 'REL_CROSS_FAMILY', code: '23514' })).toBe(
       '不允許跨家族建立直屬關係。',
     )
-    expect(getErrorCode({ message: 'REQ_STALE' })).toBe('REQ_STALE')
+    expect(getErrorCode({ message: 'REL_CYCLE' })).toBe('REL_CYCLE')
   })
 
   it('falls back to SQLSTATE meaning', () => {

@@ -18,4 +18,5 @@ export const PUBLIC_NAV: readonly NavItem[] = [
   { to: '/families', label: '家族' },
   { to: '/tree', label: '族譜' },
   { to: '/members', label: '系友名錄' },
+  { to: '/feedback', label: '資料更正' },
 ]
