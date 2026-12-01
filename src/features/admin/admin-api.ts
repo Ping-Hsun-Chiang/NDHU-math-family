@@ -11,7 +11,17 @@ type Tables = Database['public']['Tables']
 export type MemberRow = Tables['members']['Row']
 export type FamilyRow = Tables['families']['Row']
 export type PrivateInfoRow = Tables['member_private_info']['Row']
-export type AccountRow = Database['public']['Functions']['admin_list_accounts']['Returns'][number]
+/** admin_list_accounts row; left-joined columns can be NULL (generated types say otherwise). */
+export interface AccountRow {
+  user_id: string
+  email: string | null
+  email_confirmed_at: string | null
+  created_at: string
+  last_sign_in_at: string | null
+  role: Database['public']['Enums']['app_role'] | null
+  member_id: string | null
+  member_name: string | null
+}
 export type ReviewDecision = 'approve' | 'reject' | 'needs_revision'
 
 // ---------------------------------------------------------------------------
