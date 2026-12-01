@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Check, Search } from 'lucide-react'
 import { useDeferredValue, useState } from 'react'
 
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { fetchMembers, type PublicMember } from '@/features/public/api'
 import { formatYear } from '@/lib/format'
@@ -53,12 +54,24 @@ export function MemberPicker({
         />
       </div>
       {value ? (
-        <p className="text-sm">
-          已選擇：
-          <span className="font-medium">
-            {value.name}（{formatYear(value.studentYear)}・{value.familyName}）
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span>
+            已選擇：
+            <span className="font-medium">
+              {value.name}（{formatYear(value.studentYear)}・{value.familyName}）
+            </span>
           </span>
-        </p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              onChange(null)
+            }}
+          >
+            清除
+          </Button>
+        </div>
       ) : null}
       {deferred && options.length > 0 ? (
         <ul
@@ -79,7 +92,8 @@ export function MemberPicker({
                     selected && 'bg-secondary',
                   )}
                   onClick={() => {
-                    onChange(selected ? null : m)
+                    onChange(m)
+                    setTerm('')
                   }}
                 >
                   <span>
