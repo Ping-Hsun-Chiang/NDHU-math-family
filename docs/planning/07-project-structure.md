@@ -34,8 +34,6 @@ NDHU-math-family/
 │  │  ├─ 0009_request_rpcs.sql
 │  │  ├─ 0010_admin_rpcs.sql
 │  │  └─ 0011_storage.sql
-│  ├─ functions/
-│  │  └─ photo-promote/index.ts
 │  ├─ seed.sql                   # 僅本機開發用的示範資料（不進正式環境）
 │  └─ tests/                     # pgTAP
 │     ├─ 01_schema.test.sql

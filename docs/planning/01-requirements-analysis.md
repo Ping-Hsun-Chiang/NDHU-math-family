@@ -77,7 +77,7 @@
 3. **照片與介紹的個別公開開關**：規格「選擇性公開：個人照片、個人介紹」，在 `members` 增加 `show_photo`、`show_introduction` 布林欄位。依決策 Q1，不設整體不公開，移除 `public_visibility`。
 4. **`members.version` 欄位**：整數，每次更新 +1，用於審核時的樂觀鎖檢查（規格 7.5 第 5 點）。
 5. **`members.auth_user_id` 與綁定表並存**：保留規格欄位，但以 `member_account_bindings` 為唯一真實來源，由 trigger 同步 `auth_user_id`，前端不可寫。
-6. **待審照片使用獨立 Storage bucket**：`member-photos-pending`（私有）→ 核准後由 RPC/Edge Function 移至 `member-photos`（公開讀取）。
+6. **照片使用單一私有 Storage bucket + 簽章網址**：`member-photos` 為私有 bucket，路徑為 `{上傳者 user id}/{隨機檔名}`。Storage RLS 只允許訪客為「目前正式照片且本人選擇公開」的檔案產生簽章網址；待審或未公開的照片任何訪客都取不到。核准只需更新 `members.photo_url`，不必搬移檔案，也不需要 Edge Function。
 
 ## 1.8 已確認決策
 

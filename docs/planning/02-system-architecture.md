@@ -25,8 +25,7 @@ flowchart LR
       TBL["Tables + RLS<br/>members / families / relationships / requests / logs"]
       TRG["Triggers<br/>同家族 / 防循環 / updated_at / version / audit"]
     end
-    STO["Storage<br/>member-photos (public)<br/>member-photos-pending (private)"]
-    EF["Edge Function (選用)<br/>photo-promote"]
+    STO["Storage<br/>member-photos (private, signed URL)"]
   end
 
   subgraph GitHub
@@ -43,8 +42,6 @@ flowchart LR
   REST --> TBL
   RPC --> TBL
   TBL --> TRG
-  EF --> STO
-  EF --> RPC
   REPO --> GA --> GP --> Client
 ```
 
@@ -57,7 +54,7 @@ flowchart LR
 | RLS | 每一列的讀寫權限 | 跨表業務規則 |
 | Triggers | 不論寫入來源皆強制的資料完整性（同家族、防循環、有效人員） | 權限 |
 | RPC (SECURITY DEFINER) | 需要跨表原子性的業務流程（審核、匯入、綁定） | — |
-| Edge Function | 需要 service role 操作 Storage 的動作（搬移待審照片） | 一般 CRUD |
+| Storage RLS | 照片只對「已公開的正式照片」開放簽章網址 | — |
 
 ## 2.3 權限信任鏈
 

@@ -77,17 +77,16 @@ flowchart TD
 ```mermaid
 sequenceDiagram
   actor M as 系友
-  participant ST as Storage
+  participant ST as Storage (member-photos, private)
   participant DB as PostgreSQL
-  participant EF as Edge Function photo-promote
   actor A as 管理員
-  M->>ST: 上傳至 member-photos-pending/{uid}/{uuid}.webp
-  M->>DB: submit_member_change_request(type=photo, photo_path)
-  A->>EF: 核准（帶 admin JWT）
-  EF->>DB: 以呼叫者 JWT 驗證 is_super_admin()
-  EF->>ST: 複製到 member-photos/{member_id}/{uuid}.webp（service role）
-  EF->>DB: rpc approve_member_change_request（寫入新 photo_url）
-  Note over EF,DB: DB 失敗時 EF 刪除剛複製的檔案（補償）
+  M->>ST: 上傳至 member-photos/{uid}/{uuid}.webp（RLS：只能寫入自己的資料夾）
+  M->>DB: submit_member_change_request({photo_url, show_photo})
+  Note over DB: 檢查檔案存在且位於申請人自己的資料夾
+  A->>ST: 以簽章網址預覽待審照片（管理員可讀全部）
+  A->>DB: admin_review_member_change_request(approve)
+  Note over DB: 單一交易更新 members.photo_url + 申請狀態 + admin_logs
+  Note over ST: 訪客之後才能為這張照片產生簽章網址
 ```
 
 ## 6.5 審核中心呈現欄位

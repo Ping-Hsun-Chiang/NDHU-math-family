@@ -79,9 +79,13 @@
 
 ## 4.7 Storage
 
-| Bucket | anon 讀 | member 寫 | admin |
-| --- | :-: | :-: | :-: |
-| `member-photos`（public） | ✅ | ❌ | ✅ |
-| `member-photos-pending`（private） | ❌ | 🔒 僅 `/{uid}/` 路徑、限 image/*、≤ 2MB | ✅ |
+單一私有 bucket `member-photos`（限 JPEG / PNG / WebP、≤ 2 MB），一律透過簽章網址讀取。
 
-照片 URL 只有在 `show_photo = true` 時才會出現在 public view；但 `member-photos` 為公開 bucket，知道路徑即可讀取。為避免未公開照片外洩，**撤銷公開時同步將檔案移回私有 bucket**（Edge Function）（決策 Q6）。
+| 操作 | anon | auth | member | admin |
+| --- | :-: | :-: | :-: | :-: |
+| 讀取（產生簽章網址）：目前正式照片且 `show_photo = true` | ✅ | ✅ | ✅ | ✅ |
+| 讀取自己上傳的檔案（預覽待審照片） | ❌ | 🔒 | 🔒 | ✅ |
+| 上傳 | ❌ | ❌ | 🔒 僅 `/{uid}/` 路徑 | ✅ |
+| 刪除 | ❌ | ❌ | 🔒 自己上傳且非目前正式照片 | ✅ |
+
+取消公開照片後，新的簽章網址立即無法產生（已發出的網址在 1 小時內失效）（決策 Q6）。
