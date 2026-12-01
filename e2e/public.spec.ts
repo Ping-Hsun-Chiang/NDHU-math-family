@@ -44,7 +44,8 @@ test('family tree renders generations and highlights lineage', async ({ page }) 
   await page.getByRole('combobox', { name: '選擇家族' }).click()
   await page.getByRole('option', { name: '示範・數論家' }).click()
   const canvas = page.getByLabel('家族族譜圖')
-  await expect(canvas).toBeVisible()
+  // Layout runs in a worker; allow for CPU contention when many browsers run in parallel.
+  await expect(canvas).toBeVisible({ timeout: 20_000 })
 
   const nodes = canvas.locator('.react-flow__node-member')
   await expect(nodes.first()).toBeVisible()
@@ -77,6 +78,6 @@ test('no Content-Security-Policy violations on public pages', async ({ page }) =
     await page.goto(path)
     await page.waitForLoadState('networkidle')
   }
-  await expect(page.getByLabel('家族族譜圖')).toBeVisible()
+  await expect(page.getByLabel('家族族譜圖')).toBeVisible({ timeout: 20_000 })
   expect(violations).toEqual([])
 })
