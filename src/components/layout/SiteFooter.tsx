@@ -36,7 +36,16 @@ export function SiteFooter() {
           >
             {SITE.department}
           </a>
-          <p>資料更正請登入後提出申請，經管理員審核後更新。</p>
+          <p>
+            發現資料錯誤？請到
+            <Link to="/feedback" className="mx-1 underline hover:text-foreground">
+              資料更正
+            </Link>
+            留言。
+          </p>
+          <Link to="/login" className="block text-xs hover:text-foreground">
+            管理員登入
+          </Link>
         </div>
       </div>
       <div className="border-t py-4 text-center text-xs text-muted-foreground">

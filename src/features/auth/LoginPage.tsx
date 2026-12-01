@@ -26,6 +26,9 @@ const codeSchema = z.string().regex(/^\d{6}$/, { error: '驗證碼為 6 位數�
 
 function authErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message.toLowerCase() : ''
+  if (message.includes('signups not allowed') || message.includes('not found')) {
+    return '此信箱不是管理員帳號。'
+  }
   if (message.includes('rate limit') || message.includes('security purposes')) {
     return '寄送太頻繁，請稍候一分鐘再試。'
   }
@@ -62,11 +65,11 @@ export default function LoginPage() {
       <Card className="mx-auto w-full max-w-md">
         <CardHeader>
           <CardTitle>
-            <h1 className="text-2xl font-semibold text-primary">系友登入</h1>
+            <h1 className="text-2xl font-semibold text-primary">管理員登入</h1>
           </CardTitle>
           <CardDescription>
-            使用電子郵件驗證碼登入，不需要密碼。第一次登入即完成註冊；
-            註冊後需經管理員確認系友身分，才能提出資料修改申請。
+            僅供族譜管理員使用。輸入管理員信箱後，以信中的 6 位數驗證碼登入。
+            一般訪客不需要登入；若發現資料錯誤，請到「資料更正」留言。
           </CardDescription>
         </CardHeader>
 

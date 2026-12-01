@@ -7,7 +7,7 @@ import { SiteLogo } from '@/components/layout/SiteLogo'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { PUBLIC_NAV, SITE } from '@/config/site'
-import { useMyAccount } from '@/features/auth/queries'
+import { useAdminSession } from '@/features/auth/queries'
 import { useSignOut } from '@/features/auth/use-sign-out'
 import { cn } from '@/lib/utils'
 
@@ -22,7 +22,7 @@ function navLinkClass({ isActive }: { isActive: boolean }) {
 
 export function SiteHeader() {
   const [mobileOpen, setMobileOpen] = useState(false)
-  const { isSignedIn, account } = useMyAccount()
+  const { isSignedIn } = useAdminSession()
   const handleSignOut = useSignOut()
   const close = () => {
     setMobileOpen(false)
@@ -68,14 +68,9 @@ export function SiteHeader() {
                 ))}
                 {isSignedIn ? (
                   <>
-                    <NavLink to="/portal" className={navLinkClass} onClick={close}>
-                      系友中心
+                    <NavLink to="/admin" className={navLinkClass} onClick={close}>
+                      管理後台
                     </NavLink>
-                    {account?.is_super_admin ? (
-                      <NavLink to="/admin" className={navLinkClass} onClick={close}>
-                        管理後台
-                      </NavLink>
-                    ) : null}
                     <button
                       type="button"
                       className={navLinkClass({ isActive: false })}
@@ -87,11 +82,7 @@ export function SiteHeader() {
                       <span className="block text-left">登出</span>
                     </button>
                   </>
-                ) : (
-                  <NavLink to="/login" className={navLinkClass} onClick={close}>
-                    系友登入
-                  </NavLink>
-                )}
+                ) : null}
               </nav>
             </SheetContent>
           </Sheet>

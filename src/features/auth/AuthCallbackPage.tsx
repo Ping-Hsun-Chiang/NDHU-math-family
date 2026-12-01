@@ -15,7 +15,7 @@ export default function AuthCallbackPage() {
   const [params] = useSearchParams()
   const failed = params.get('error_description') ?? params.get('error')
 
-  if (session) return <Navigate to="/portal" replace />
+  if (session) return <Navigate to="/admin" replace />
 
   return (
     <PageContainer>
