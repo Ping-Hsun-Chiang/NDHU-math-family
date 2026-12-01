@@ -35,10 +35,10 @@ Dashboard → Authentication：
 | --- | --- |
 | URL Configuration → Site URL | `https://ping-hsun-chiang.github.io/NDHU-math-family/` |
 | URL Configuration → Redirect URLs | `https://ping-hsun-chiang.github.io/NDHU-math-family/**` |
-| Sign In / Providers → Email | 啟用 Email、啟用 **Confirm email** |
+| Sign In / Providers → **Allow new users to sign up** | **關閉**（只有後台建立的管理員能登入） |
+| Sign In / Providers → Email | 啟用 Email |
 | Emails → Templates → Magic Link | 主旨與內容貼上 `supabase/templates/magic_link.html`（需含 `{{ .Token }}`） |
-| Emails → Templates → Confirm signup | 貼上 `supabase/templates/confirmation.html` |
-| Emails → SMTP Settings | **正式上線請設定自訂 SMTP**（Supabase 內建寄信每小時只有少量額度） |
+| Emails → SMTP Settings | 選用：只有管理員登入時寄信，內建額度通常足夠 |
 
 ## 4. 設定 GitHub
 
@@ -68,9 +68,10 @@ gh workflow run deploy.yml
 
 資料庫相關變更另有 `.github/workflows/db-test.yml`，會在 CI 中套用全部 migration、執行 `db lint` 與 pgTAP 測試。
 
-## 6. 建立最高管理員
+## 6. 建立管理員與留言通知
 
-依 [admin-setup.md](./admin-setup.md)：管理員先登入網站一次，再於 SQL Editor 授予 `super_admin`。
+- 管理員：依 [admin-setup.md](./admin-setup.md) 在後台建立帳號並加入 `admins`。
+- 留言寄信：依 [feedback-email.md](./feedback-email.md) 設定 Resend API Key（選用）。
 
 ## 7. 匯入正式資料
 
@@ -80,9 +81,9 @@ gh workflow run deploy.yml
 
 - [ ] `https://ping-hsun-chiang.github.io/NDHU-math-family/` 首頁統計數字正確
 - [ ] 直接開啟 `/NDHU-math-family/families`、`/tree`、`/members/<id>` 並重新整理都能顯示
-- [ ] 以測試信箱登入：收到含驗證碼的信、點連結會回到網站
-- [ ] 管理員可進入管理後台，一般帳號看到「沒有權限」
-- [ ] 送出一筆認領申請並由管理員核准
+- [ ] 管理員從頁尾「管理員登入」收到驗證碼並進入管理後台
+- [ ] 非管理員信箱無法登入（顯示「此信箱不是管理員帳號」）
+- [ ] 在「資料更正」送出一則留言，管理後台「留言」看得到（有設定時也會收到信）
 - [ ] 下載一份完整備份
 
 ## 9. 子路徑部署原理
