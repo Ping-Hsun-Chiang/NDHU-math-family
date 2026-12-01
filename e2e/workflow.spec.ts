@@ -102,3 +102,53 @@ test('member requests a profile change and the admin approves it', async ({ brow
   await member.getByRole('link', { name: '查看公開頁面' }).click()
   await expect(member.getByText(stamp)).toBeVisible()
 })
+
+test('admin imports csv, sees errors first, then exports a backup', async ({ browser }) => {
+  const admin = await browser.newPage()
+  await signIn(admin, 'admin@example.test')
+  await admin.goto('./admin/data')
+
+  const stamp = Date.now()
+  const family = `E2E家${stamp}`
+  await admin.getByLabel('families.csv（家族）').setInputFiles({
+    name: 'families.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`name,description\n${family},E2E 匯入`),
+  })
+  await admin.getByLabel('members.csv（人員）').setInputFiles({
+    name: 'members.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      `ref,name,student_year,family\nA,匯入學長${stamp},110,${family}\nB,匯入學妹${stamp},111,${family}`,
+    ),
+  })
+  // First a bad relationship (wrong year order) to prove nothing is written.
+  await admin.getByLabel('relationships.csv（直屬關係）').setInputFiles({
+    name: 'relationships.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('senior,junior\nB,A'),
+  })
+  await admin.getByRole('button', { name: '預覽並驗證' }).click()
+  await expect(admin.getByText(/1 個錯誤，修正後才能匯入/)).toBeVisible()
+  await expect(admin.getByRole('button', { name: '確認匯入' })).toBeDisabled()
+
+  await admin.getByLabel('relationships.csv（直屬關係）').setInputFiles({
+    name: 'relationships.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('senior,junior\nA,B'),
+  })
+  await admin.getByRole('button', { name: '預覽並驗證' }).click()
+  await expect(admin.getByText('驗證通過')).toBeVisible()
+  await admin.getByRole('button', { name: '確認匯入' }).click()
+  await expect(admin.getByText(/人員新增 2/)).toBeVisible()
+
+  const visitor = await browser.newPage()
+  await visitor.goto(`./members?q=匯入學妹${stamp}`)
+  await visitor.locator('main a[href*="/members/"]').first().click()
+  await expect(visitor.getByText(`匯入學長${stamp}`)).toBeVisible()
+
+  const downloadPromise = admin.waitForEvent('download')
+  await admin.getByRole('button', { name: '完整備份（JSON）' }).click()
+  const file = await downloadPromise
+  expect(file.suggestedFilename()).toMatch(/^ndhu-math-family-backup-.*\.json$/)
+})
