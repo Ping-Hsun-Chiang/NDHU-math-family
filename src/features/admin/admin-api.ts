@@ -3,7 +3,7 @@
  * RLS and the RPCs' own `assert_super_admin()` reject anyone else.
  */
 import type { Database, Json } from '@/lib/database.types'
-import { escapeLike, isUuid } from '@/features/public/api'
+import { collectPages, escapeLike, isUuid } from '@/features/public/api'
 import type { RequestStatus } from '@/lib/status'
 import { getSupabase } from '@/lib/supabase'
 
@@ -242,32 +242,31 @@ export interface AdminRelationship {
 
 export async function fetchFamilyRelationships(familyId: string): Promise<AdminRelationship[]> {
   if (!isUuid(familyId)) return []
-  const { data: members, error: membersError } = await getSupabase()
-    .from('members')
-    .select('id, name, student_year')
-    .eq('family_id', familyId)
-  if (membersError) throw membersError
-  const ids = members.map((m) => m.id)
-  if (ids.length === 0) return []
-  const { data, error } = await getSupabase()
-    .from('relationships')
-    .select('id, senior_id, junior_id, updated_at')
-    .in('senior_id', ids)
-  if (error) throw error
-  const byId = new Map(members.map((m) => [m.id, m]))
-  return data
+  const supabase = getSupabase()
+  // Inner joins filter by the senior's family on the server (no huge id lists in the URL).
+  const rows = await collectPages((from, to) =>
+    supabase
+      .from('relationships')
+      .select(
+        'id, senior_id, junior_id, updated_at, senior:members!relationships_senior_id_fkey!inner(id, name, student_year, family_id), junior:members!relationships_junior_id_fkey(id, name, student_year)',
+      )
+      .eq('senior.family_id', familyId)
+      .order('id')
+      .range(from, to),
+  )
+  return rows
     .map((r) => ({
       id: r.id,
       seniorId: r.senior_id,
       juniorId: r.junior_id,
-      senior: byId.get(r.senior_id) ?? null,
-      junior: byId.get(r.junior_id) ?? null,
+      senior: { id: r.senior.id, name: r.senior.name, student_year: r.senior.student_year },
+      junior: r.junior,
       updatedAt: r.updated_at,
     }))
     .sort(
       (a, b) =>
-        (a.senior?.student_year ?? 0) - (b.senior?.student_year ?? 0) ||
-        (a.senior?.name ?? '').localeCompare(b.senior?.name ?? '', 'zh-Hant'),
+        a.senior.student_year - b.senior.student_year ||
+        a.senior.name.localeCompare(b.senior.name, 'zh-Hant'),
     )
 }
 
