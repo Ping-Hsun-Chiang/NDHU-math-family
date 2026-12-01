@@ -12,8 +12,9 @@ test('home shows live statistics from the database', async ({ page }) => {
   await page.goto('./')
   await expect(page.getByRole('heading', { level: 1, name: '東華應數家族族譜' })).toBeVisible()
   await expect(page.getByText('家族總數')).toBeVisible()
-  // The local seed has 4 demo families.
-  await expect(page.getByText('4', { exact: true }).first()).toBeVisible()
+  // Counts come from the database (other tests may add rows, so check the shape).
+  const familyCount = page.getByText('家族總數').locator('xpath=ancestor::*[@data-slot="card"][1]')
+  await expect(familyCount.getByText(/^\d+$/)).toBeVisible()
   await expectNoHorizontalOverflow(page)
 })
 
@@ -39,13 +40,16 @@ test('directory filters and opens a profile', async ({ page }) => {
 test('family tree renders generations and highlights lineage', async ({ page }) => {
   await page.goto('./tree')
   await expect(page).toHaveURL(/\/tree\/[0-9a-f-]{36}/)
+  // Pick a seeded demo family; other tests may create small families.
+  await page.getByRole('combobox', { name: '選擇家族' }).click()
+  await page.getByRole('option', { name: '示範・數論家' }).click()
   const canvas = page.getByLabel('家族族譜圖')
   await expect(canvas).toBeVisible()
 
   const nodes = canvas.locator('.react-flow__node-member')
   await expect(nodes.first()).toBeVisible()
   expect(await nodes.count()).toBeGreaterThan(5)
-  await expect(canvas.locator('.react-flow__node-year').first()).toBeVisible()
+  await expect(page.getByText(/^\d+ 級$/).first()).toBeVisible()
 
   // Search and locate a member, then check the lineage panel.
   const name = (await nodes.first().innerText()).trim().split(/\s+/)[0] ?? ''
