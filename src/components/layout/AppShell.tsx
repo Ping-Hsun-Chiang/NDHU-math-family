@@ -8,7 +8,7 @@ export function AppShell() {
     <div className="flex min-h-svh flex-col">
       <a
         href="#main-content"
-        className="focus:bg-background sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:shadow"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:shadow"
       >
         跳至主要內容
       </a>

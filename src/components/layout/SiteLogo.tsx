@@ -13,7 +13,7 @@ export function SiteLogo({ className, compact = false }: SiteLogoProps) {
   return (
     <Link
       to="/"
-      className={cn('text-primary flex items-center gap-2 font-semibold', className)}
+      className={cn('flex items-center gap-2 font-semibold text-primary', className)}
       aria-label={`${SITE.name} 首頁`}
     >
       <svg viewBox="0 0 32 32" className="size-8 shrink-0" aria-hidden="true">
