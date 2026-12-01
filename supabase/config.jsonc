@@ -208,7 +208,8 @@
     // Requires enable_refresh_token_rotation = true.
     "refresh_token_reuse_interval": 10,
     // Allow/disallow new user signups to your project. Existing users can still sign in.
-    "enable_signup": true,
+    // Only the pre-created admin signs in, so signups stay off.
+    "enable_signup": false,
     // Allow/disallow anonymous sign-ins to your project.
     "enable_anonymous_sign_ins": false,
     // Allow/disallow testing manual linking of accounts
@@ -292,10 +293,6 @@
         "magic_link": {
           "subject": "東華應數家族族譜登入驗證碼",
           "content_path": "./supabase/templates/magic_link.html"
-        },
-        "confirmation": {
-          "subject": "東華應數家族族譜：確認電子郵件",
-          "content_path": "./supabase/templates/confirmation.html"
         }
       },
 

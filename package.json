@@ -16,7 +16,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:start": "supabase start -x studio,vector,logflare,realtime,edge-runtime",
+    "db:start": "supabase start -x studio,vector,logflare,realtime,edge-runtime,storage-api,imgproxy,postgres-meta",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset && node scripts/wait-for-api.mjs",
     "db:test": "supabase test db",
