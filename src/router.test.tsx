@@ -55,7 +55,6 @@ describe('routes', () => {
     ['/families', '家族'],
     ['/members', '系友名錄'],
     ['/login', '系友登入'],
-    ['/admin', '管理後台'],
   ])('lazy-loads %s', async (path, heading) => {
     renderRoute(path)
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeVisible()
@@ -66,6 +65,12 @@ describe('routes', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '系友登入' })).toBeVisible()
     expect(router.state.location.pathname).toBe('/login')
     expect(router.state.location.search).toBe('?next=%2Fportal')
+  })
+
+  it('sends signed-out visitors from the admin area to the login page', async () => {
+    const { router } = renderRoute('/admin/reviews')
+    expect(await screen.findByRole('heading', { level: 1, name: '系友登入' })).toBeVisible()
+    expect(router.state.location.search).toBe('?next=%2Fadmin%2Freviews')
   })
 
   it('shows not-found state for an unknown member', async () => {
