@@ -32,6 +32,13 @@ export default defineConfig([
     },
   },
   {
+    // shadcn/ui components export variant helpers alongside components by design.
+    files: ['src/components/ui/**/*.tsx'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+    },
+  },
+  {
     files: ['**/*.{js,mjs}'],
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },
