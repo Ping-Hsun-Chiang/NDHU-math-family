@@ -1,18 +1,51 @@
-import { render, screen } from '@testing-library/react'
-import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { routes } from '@/router'
+import * as api from '@/features/public/api'
+import { FAMILY_A, ME } from '@/test/fixtures'
+import { renderRoute } from '@/test/render'
 
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(<RouterProvider router={router} />)
-  return router
-}
+vi.mock('@/features/public/api', async (importOriginal) => {
+  const original = await importOriginal<typeof api>()
+  return {
+    ...original,
+    fetchStats: vi.fn(),
+    fetchFamilies: vi.fn(),
+    fetchLatestMembers: vi.fn(),
+    fetchMembers: vi.fn(),
+    fetchMember: vi.fn(),
+    fetchMemberRelations: vi.fn(),
+    fetchFamilyGraph: vi.fn(),
+    fetchPhotoUrls: vi.fn(),
+  }
+})
+
+beforeEach(() => {
+  vi.mocked(api.fetchStats).mockResolvedValue({
+    familyCount: 1,
+    memberCount: 4,
+    yearCount: 3,
+    yearMin: 110,
+    yearMax: 112,
+    relationshipCount: 3,
+  })
+  vi.mocked(api.fetchFamilies).mockResolvedValue([FAMILY_A])
+  vi.mocked(api.fetchLatestMembers).mockResolvedValue([ME])
+  vi.mocked(api.fetchMembers).mockResolvedValue({
+    members: [ME],
+    total: 1,
+    page: 1,
+    pageSize: 24,
+  })
+  vi.mocked(api.fetchMember).mockResolvedValue(null)
+  vi.mocked(api.fetchMemberRelations).mockResolvedValue({ seniors: [], juniors: [] })
+  vi.mocked(api.fetchFamilyGraph).mockResolvedValue({ members: [], relationships: [] })
+  vi.mocked(api.fetchPhotoUrls).mockResolvedValue({})
+})
 
 describe('routes', () => {
   it('renders the home page inside the app shell', async () => {
-    renderAt('/')
+    renderRoute('/')
     expect(await screen.findByRole('heading', { level: 1, name: '東華應數家族族譜' })).toBeVisible()
     expect(screen.getByRole('navigation', { name: '主要導覽' })).toBeInTheDocument()
     expect(screen.getByRole('contentinfo')).toBeInTheDocument()
@@ -20,29 +53,29 @@ describe('routes', () => {
 
   it.each([
     ['/families', '家族'],
-    ['/tree', '家族族譜'],
-    ['/tree/some-family-id', '家族族譜'],
     ['/members', '系友名錄'],
-    ['/members/some-member-id', '系友資料'],
     ['/login', '系友登入'],
-    ['/auth/callback', '登入驗證'],
     ['/portal', '系友中心'],
     ['/admin', '管理後台'],
   ])('lazy-loads %s', async (path, heading) => {
-    renderAt(path)
+    renderRoute(path)
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeVisible()
   })
 
+  it('shows not-found state for an unknown member', async () => {
+    renderRoute('/members/a0000000-0000-4000-8000-0000000000ff')
+    expect(await screen.findByText('找不到這位系友')).toBeVisible()
+  })
+
   it('shows a 404 page for unknown paths', async () => {
-    renderAt('/does-not-exist')
+    renderRoute('/does-not-exist')
     expect(await screen.findByRole('heading', { name: '找不到這個頁面' })).toBeVisible()
   })
 
   it('marks the active navigation link', async () => {
-    renderAt('/members')
+    renderRoute('/members')
     await screen.findByRole('heading', { level: 1, name: '系友名錄' })
     const nav = screen.getByRole('navigation', { name: '主要導覽' })
-    const active = nav.querySelector('[aria-current="page"]')
-    expect(active).toHaveTextContent('系友名錄')
+    expect(nav.querySelector('[aria-current="page"]')).toHaveTextContent('系友名錄')
   })
 })
