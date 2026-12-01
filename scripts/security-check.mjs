@@ -71,23 +71,19 @@ function expectDenied({ error }) {
 console.log('\nAnonymous visitor')
 const anon = client()
 
-await check('cannot read the members base table', async () => {
-  expectDenied(await anon.from('members').select('*').limit(1))
-})
-await check('cannot read private info, roles, requests or logs', async () => {
+await check('cannot read the base tables', async () => {
   for (const table of [
-    'member_private_info',
-    'user_roles',
-    'member_account_bindings',
-    'account_binding_requests',
-    'member_change_requests',
-    'relationship_change_requests',
+    'families',
+    'members',
+    'relationships',
+    'admins',
+    'feedback',
     'admin_logs',
   ]) {
     expectDenied(await anon.from(table).select('*').limit(1))
   }
 })
-await check('public_members exposes only whitelisted columns', async () => {
+await check('public_members exposes only name, 級 and family', async () => {
   const { data, error } = await anon.from('public_members').select('*').limit(1)
   assert.equal(error, null)
   assert.deepEqual(Object.keys(data[0]).sort(), [
@@ -95,113 +91,70 @@ await check('public_members exposes only whitelisted columns', async () => {
     'family_id',
     'family_name',
     'id',
-    'introduction',
     'name',
-    'photo_url',
     'student_year',
   ])
-})
-await check('hidden optional fields are null for every public member', async () => {
-  const { data } = await anon.from('public_members').select('photo_url, introduction')
-  // The seed never opts anyone in, so every optional field must be hidden.
-  assert.ok(data.length > 0)
-  assert.ok(data.every((m) => m.photo_url === null && m.introduction === null))
 })
 await check('cannot write official data', async () => {
   expectDenied(await anon.from('families').insert({ name: 'hack' }))
   expectDenied(
+    await anon
+      .from('members')
+      .update({ name: 'hack' })
+      .neq('id', '00000000-0000-0000-0000-000000000000'),
+  )
+  expectDenied(
     await anon.from('relationships').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
   )
 })
-await check('cannot call member or admin RPCs', async () => {
-  expectDenied(
-    await anon.rpc('submit_binding_request', { p_member_id: crypto.randomUUID(), p_message: 'x' }),
-  )
+await check('can send feedback but cannot read it back or mark it handled', async () => {
+  const sent = await anon.from('feedback').insert({ message: 'security check' })
+  assert.equal(sent.error, null)
+  expectDenied(await anon.from('feedback').select('*'))
+  expectDenied(await anon.from('feedback').insert({ message: 'x', status: 'done' }))
+})
+await check('cannot call admin functions or grant admin', async () => {
   expectDenied(await anon.rpc('admin_export_backup'))
-  expectDenied(await anon.rpc('admin_list_accounts'))
-})
-await check('cannot list or download photos that are not public', async () => {
-  const { data } = await anon.storage.from('member-photos').list('', { limit: 100 })
-  assert.equal((data ?? []).length, 0)
+  expectDenied(await anon.rpc('admin_import_batch', { p_payload: {} }))
+  expectDenied(await anon.from('admins').insert({ user_id: crypto.randomUUID() }))
 })
 
-console.log('\nSigned-up but unverified account')
-const newcomer = await signedIn('security-newcomer@example.test')
-await check('is not a verified member and cannot submit changes', async () => {
-  const { data } = await newcomer.rpc('is_verified_member')
-  assert.equal(data, false)
-  const res = await newcomer.rpc('submit_member_change_request', {
-    p_proposed: { name: 'x' },
-    p_reason: 'x',
+console.log('\nSign-up attempts')
+await check('nobody can register an account with an email code', async () => {
+  const { error } = await client().auth.signInWithOtp({
+    email: `intruder-${Date.now()}@example.test`,
+    options: { shouldCreateUser: true },
   })
-  assert.equal(res.error?.message, 'NOT_VERIFIED')
+  assert.ok(error, 'sign-up should be refused')
 })
-await check('setting role in user_metadata grants nothing', async () => {
-  await newcomer.auth.updateUser({ data: { role: 'super_admin', is_super_admin: true } })
-  await newcomer.auth.refreshSession()
-  const { data } = await newcomer.rpc('is_super_admin')
-  assert.equal(data, false)
-  expectDenied(await newcomer.rpc('admin_export_backup'))
-})
-await check('cannot grant itself a role or binding', async () => {
-  const { data: user } = await newcomer.auth.getUser()
-  expectDenied(
-    await newcomer.from('user_roles').insert({ user_id: user.user.id, role: 'super_admin' }),
-  )
+await check('nobody can register with a password and a forged role', async () => {
+  const { error } = await client().auth.signUp({
+    email: `intruder2-${Date.now()}@example.test`,
+    password: 'Very-long-password-123',
+    options: { data: { role: 'admin', is_admin: true } },
+  })
+  assert.ok(error, 'password sign-up should be refused too')
 })
 
-console.log('\nVerified member')
-const member = await signedIn('member@example.test')
-await check('reads only its own member row', async () => {
-  const { data, error } = await member.from('members').select('id')
-  assert.equal(error, null)
-  assert.equal(data.length, 1)
+console.log('\nAdmin')
+const admin = await signedIn('admin@example.test')
+await check('admin is recognised from the database', async () => {
+  const { data } = await admin.rpc('is_admin')
+  assert.equal(data, true)
 })
-await check('cannot update or delete official data', async () => {
-  const update = await member
-    .from('members')
-    .update({ name: 'hacked' })
-    .neq('id', '00000000-0000-0000-0000-000000000000')
-    .select()
-  assert.equal(update.data?.length ?? 0, 0)
-  const del = await member
+await check('admin can read feedback and data', async () => {
+  const feedback = await admin.from('feedback').select('id').limit(1)
+  assert.equal(feedback.error, null)
+  assert.ok(feedback.data.length > 0)
+  const members = await admin.from('members').select('id').limit(1)
+  assert.equal(members.error, null)
+})
+await check('admin changes still obey the data rules', async () => {
+  const { data: pair } = await admin.from('relationships').select('senior_id, junior_id').limit(1)
+  const res = await admin
     .from('relationships')
-    .delete()
-    .neq('id', '00000000-0000-0000-0000-000000000000')
-    .select()
-  assert.equal(del.data?.length ?? 0, 0)
-  expectDenied(
-    await member
-      .from('relationships')
-      .insert({ senior_id: crypto.randomUUID(), junior_id: crypto.randomUUID() }),
-  )
-})
-await check('cannot change auth_user_id, roles or request status', async () => {
-  expectDenied(
-    await member.from('members').update({ auth_user_id: crypto.randomUUID() }).eq('name', 'x'),
-  )
-  expectDenied(
-    await member.from('user_roles').update({ role: 'super_admin' }).neq('role', 'super_admin'),
-  )
-  expectDenied(
-    await member
-      .from('member_change_requests')
-      .update({ status: 'approved' })
-      .eq('status', 'pending'),
-  )
-})
-await check('cannot run admin RPCs', async () => {
-  const res = await member.rpc('admin_list_accounts')
-  assert.equal(res.error?.message, 'FORBIDDEN')
-})
-await check('cannot upload into another user folder', async () => {
-  const res = await member.storage
-    .from('member-photos')
-    .upload(
-      `${crypto.randomUUID()}/x.png`,
-      new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }),
-    )
-  assert.ok(res.error, 'upload into a foreign folder must fail')
+    .insert({ senior_id: pair[0].junior_id, junior_id: pair[0].senior_id })
+  assert.ok(res.error, 'a reversed relationship (later 級 as senior) must be rejected')
 })
 
 console.log('\nBuilt frontend')
