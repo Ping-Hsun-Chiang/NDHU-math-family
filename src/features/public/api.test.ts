@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { escapeLike, isUuid, toPublicMember } from '@/features/public/api'
+import type { Database } from '@/lib/database.types'
+
+type MemberRow = Database['public']['Views']['public_members']['Row']
 
 describe('escapeLike', () => {
   it('escapes LIKE wildcards so search is literal', () => {
@@ -53,7 +56,7 @@ describe('toPublicMember', () => {
         photo_url: null,
         introduction: null,
         created_at: 'x',
-      }),
+      } as unknown as MemberRow),
     ).toThrow()
   })
 })
