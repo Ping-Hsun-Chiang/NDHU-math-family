@@ -240,33 +240,65 @@ export interface FamilyGraph {
   relationships: PublicRelationship[]
 }
 
+/** PostgREST returns at most this many rows per request (supabase `api.max_rows`). */
+export const API_PAGE_SIZE = 1000
+
+/** Reads every page of a ranged query so large families are never truncated. */
+export async function collectPages<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: Error | null }>,
+  pageSize = API_PAGE_SIZE,
+): Promise<T[]> {
+  const rows: T[] = []
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await fetchPage(from, from + pageSize - 1)
+    if (error) throw error
+    const page = data ?? []
+    rows.push(...page)
+    if (page.length < pageSize) return rows
+  }
+}
+
 /** Loads one family's nodes and edges for the tree (one family at a time). */
 export async function fetchFamilyGraph(familyId: string): Promise<FamilyGraph> {
   if (!isUuid(familyId)) return { members: [], relationships: [] }
   const supabase = getSupabase()
-  const [membersResult, relationshipsResult] = await Promise.all([
-    supabase.from('public_members').select(MEMBER_COLUMNS).eq('family_id', familyId),
-    supabase.from('public_relationships').select('*').eq('family_id', familyId),
+  const [members, relationships] = await Promise.all([
+    collectPages((from, to) =>
+      supabase
+        .from('public_members')
+        .select(MEMBER_COLUMNS)
+        .eq('family_id', familyId)
+        .order('id')
+        .range(from, to),
+    ),
+    collectPages((from, to) =>
+      supabase
+        .from('public_relationships')
+        .select('*')
+        .eq('family_id', familyId)
+        .order('id')
+        .range(from, to),
+    ),
   ])
-  if (membersResult.error) throw membersResult.error
-  if (relationshipsResult.error) throw relationshipsResult.error
   return {
-    members: membersResult.data.map(toPublicMember),
-    relationships: relationshipsResult.data.map(toPublicRelationship),
+    members: members.map(toPublicMember),
+    relationships: relationships.map(toPublicRelationship),
   }
 }
 
 /** Signs photo paths. Storage RLS only signs photos that are publicly shown. */
 export async function fetchPhotoUrls(paths: readonly string[]): Promise<Record<string, string>> {
   const unique = [...new Set(paths)]
-  if (unique.length === 0) return {}
-  const { data, error } = await getSupabase()
-    .storage.from('member-photos')
-    .createSignedUrls(unique, 60 * 60)
-  if (error) throw error
   const result: Record<string, string> = {}
-  for (const item of data) {
-    if (item.path && item.signedUrl && !item.error) result[item.path] = item.signedUrl
+  const chunkSize = 200
+  for (let i = 0; i < unique.length; i += chunkSize) {
+    const { data, error } = await getSupabase()
+      .storage.from('member-photos')
+      .createSignedUrls(unique.slice(i, i + chunkSize), 60 * 60)
+    if (error) throw error
+    for (const item of data) {
+      if (item.path && item.signedUrl && !item.error) result[item.path] = item.signedUrl
+    }
   }
   return result
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { escapeLike, isUuid, toPublicMember } from '@/features/public/api'
+import { collectPages, escapeLike, isUuid, toPublicMember } from '@/features/public/api'
 import type { Database } from '@/lib/database.types'
 
 type MemberRow = Database['public']['Views']['public_members']['Row']
@@ -58,5 +58,28 @@ describe('toPublicMember', () => {
         created_at: 'x',
       } as unknown as MemberRow),
     ).toThrow()
+  })
+})
+
+describe('collectPages', () => {
+  it('keeps reading until a short page so nothing is truncated', async () => {
+    const all = Array.from({ length: 2500 }, (_, i) => i)
+    const calls: [number, number][] = []
+    const rows = await collectPages((from, to) => {
+      calls.push([from, to])
+      return Promise.resolve({ data: all.slice(from, to + 1), error: null })
+    })
+    expect(rows).toHaveLength(2500)
+    expect(calls).toEqual([
+      [0, 999],
+      [1000, 1999],
+      [2000, 2999],
+    ])
+  })
+
+  it('propagates errors', async () => {
+    await expect(
+      collectPages(() => Promise.resolve({ data: null, error: new Error('boom') })),
+    ).rejects.toThrow('boom')
   })
 })
