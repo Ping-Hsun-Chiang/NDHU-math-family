@@ -9,7 +9,7 @@
 | 3 | 首頁、家族列表、系友列表 | Home 統計（public_stats）、最新系友、Families 卡片、Member Directory（搜尋/屆別/家族篩選/排序/分頁）、Member Profile | Vitest 元件測試（MSW）；本機 Supabase seed 實測；未公開欄位不出現在回應中 |
 | 4 | 世代樹狀圖 | `computeLayout`、ELK worker、MemberNode、屆別軸、搜尋定位、高亮、家族/屆別篩選、焦點模式、RWD | Vitest 族譜 10 情境；1,000 節點效能量測；Playwright 手機 viewport 截圖 |
 | 5 | 登入、驗證、綁定 | Email OTP / Magic Link、`/auth/callback`、AuthProvider、帳號狀態、認領申請、管理員綁定 RPC | pgTAP：未驗證不可提出修改、綁定一對一、只有 admin 可綁定；E2E：登入流程（Inbucket 收信） |
-| 6 | 個人 / 直屬申請 | Portal：個人資料申請、照片上傳（pending bucket）、直屬新增/修改/刪除申請、申請紀錄、補件 | pgTAP：只能申請自己、不能改狀態、不能直接改正式資料；元件測試表單驗證 |
+| 6 | 個人 / 直屬申請 | Portal：個人資料申請、照片上傳（私有 bucket、自己的資料夾）、直屬新增/修改/刪除申請、申請紀錄、補件 | pgTAP：只能申請自己、不能改狀態、不能直接改正式資料；元件測試表單驗證 |
 | 7 | 管理後台與審核 | Dashboard、人員/家族/關係 CRUD、審核中心（diff、衝突提示）、核准/拒絕/退回 RPC、照片預覽（簽章網址） | pgTAP：核准原子性、重複審核阻擋、版本衝突阻擋、admin_logs 正確 |
 | 8 | CSV 匯入匯出、紀錄 | CSV 範本、前端預檢（欄位/重複/ID/家族/循環）、`admin_import_batch` 交易式匯入、members/families/relationships.csv 匯出、完整 JSON 備份、操作紀錄頁 | 匯入錯誤整批回滾；匯出→清空→匯入 round-trip 一致 |
 | 9 | 安全、效能、修正 | RLS 滲透測試（以 anon/auth/member JWT 直接呼叫 REST）、Storage 權限、Lighthouse、族譜大資料壓測、錯誤修正 | 完整測試報告 `docs/test-report.md` |
