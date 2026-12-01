@@ -10,7 +10,7 @@ describe('safeNextPath', () => {
   it('rejects external and protocol-relative destinations', () => {
     expect(safeNextPath('https://evil.example')).toBe('/portal')
     expect(safeNextPath('//evil.example')).toBe('/portal')
-    expect(safeNextPath('/\evil.example')).toBe('/portal')
+    expect(safeNextPath(String.raw`/\evil.example`)).toBe('/portal')
     expect(safeNextPath(null)).toBe('/portal')
   })
 })
