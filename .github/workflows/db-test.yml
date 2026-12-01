@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   pgtap:
-    name: Migrations, RLS and pgTAP
+    name: Migrations, lint, RLS and pgTAP
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -33,6 +33,9 @@ jobs:
 
       - name: Start database and apply migrations
         run: supabase db start
+
+      - name: Lint database functions
+        run: supabase db lint --level warning --fail-on warning
 
       - name: Run pgTAP tests
         run: supabase test db
