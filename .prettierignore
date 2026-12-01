@@ -3,3 +3,4 @@ coverage
 package-lock.json
 src/lib/database.types.ts
 docs
+supabase/config.jsonc
