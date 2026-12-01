@@ -4,7 +4,7 @@
 // public HTTP API exactly like an attacker would: with the anon key, and with
 // real sessions obtained through the email-code login (codes read from Mailpit).
 //
-// Usage: npm run db:start && npm run build && npm run test:security
+// Usage: npm run db:start && npm run build && npm run test:security (resets the local DB first)
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'

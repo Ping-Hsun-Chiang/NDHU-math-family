@@ -18,12 +18,12 @@
     "test:watch": "vitest",
     "db:start": "supabase start -x studio,vector,logflare,realtime,edge-runtime",
     "db:stop": "supabase stop",
-    "db:reset": "supabase db reset",
+    "db:reset": "supabase db reset && node scripts/wait-for-api.mjs",
     "db:test": "supabase test db",
     "db:types": "supabase gen types typescript --local --schema public > src/lib/database.types.ts",
-    "test:e2e": "supabase db reset && playwright test",
+    "test:e2e": "npm run db:reset && playwright test",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
-    "test:security": "node scripts/security-check.mjs"
+    "test:security": "npm run db:reset && node scripts/security-check.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
