@@ -1,8 +1,8 @@
 import { expect, type Page, test } from '@playwright/test'
 
 /**
- * Full request / review workflow against the local stack. Uses the seeded
- * local accounts and reads one-time codes from the local Mailpit inbox.
+ * Admin workflows against the local stack. Uses the seeded admin account and
+ * reads one-time codes from the local Mailpit inbox.
  * Run with a freshly reset database: `npm run test:e2e`.
  */
 const MAILPIT = 'http://127.0.0.1:54324'
@@ -41,7 +41,7 @@ async function signIn(page: Page, email: string) {
   await expect(page.getByLabel('驗證碼')).toBeVisible()
   await page.getByLabel('驗證碼').fill(await latestCode(email, started))
   await page.getByRole('button', { name: '登入' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: '系友中心' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: '系統總覽' })).toBeVisible()
 }
 
 test.describe.configure({ mode: 'serial' })
@@ -50,57 +50,56 @@ test.beforeEach(({ browserName: _ }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'Workflow runs once, on desktop.')
 })
 
-test('newcomer claims a member and the admin approves the claim', async ({ browser }) => {
-  const newcomer = await browser.newPage()
-  await signIn(newcomer, 'newcomer@example.test')
-  await expect(newcomer.getByText('尚未驗證')).toBeVisible()
+test('a visitor reports an error and the admin fixes it', async ({ browser }) => {
+  const stamp = Date.now()
+  const visitor = await browser.newPage()
+  await visitor.goto('./members?year=112')
+  await visitor.locator('main a[href*="/members/"]').first().click()
+  const name = (await visitor.getByRole('heading', { level: 1 }).innerText()).trim()
+  await visitor.getByRole('link', { name: '回報資料錯誤' }).click()
+  await expect(visitor.getByText(/已選擇/)).toContainText(name)
+  await visitor.getByLabel('留言內容').fill(`E2E ${stamp}：名字寫錯了`)
+  await visitor.getByLabel('聯絡方式（選填）').fill('visitor@example.test')
+  await visitor.getByRole('button', { name: '送出留言' }).click()
+  await expect(visitor.getByText('已收到你的留言，謝謝！')).toBeVisible()
 
-  await newcomer.getByLabel('我的系友資料').fill('吳')
-  await newcomer.getByRole('option').first().click()
-  await newcomer.getByLabel('身分說明').fill('E2E 測試：認領資料')
-  await newcomer.getByRole('button', { name: '送出認領申請' }).click()
-  await expect(newcomer.getByText('認領申請審核中')).toBeVisible()
+  // Visitors never see a sign-in button in the header.
+  await expect(visitor.getByRole('banner').getByRole('link', { name: /登入/ })).toHaveCount(0)
 
   const admin = await browser.newPage()
   await signIn(admin, 'admin@example.test')
-  await admin.goto('./admin/reviews?tab=binding')
-  const card = admin.locator('[data-slot="card"]', { hasText: 'E2E 測試：認領資料' })
+  await admin.goto('./admin/feedback')
+  const card = admin.locator('[data-slot="card"]', { hasText: `E2E ${stamp}` })
   await expect(card).toBeVisible()
-  await card.getByRole('button', { name: '核准' }).click()
-  await expect(admin.getByText('已核准')).toBeVisible()
+  await expect(card.getByText('visitor@example.test')).toBeVisible()
 
-  await newcomer.reload()
-  await expect(newcomer.getByText('已驗證系友')).toBeVisible()
-  await expect(newcomer.getByRole('tab', { name: '個人資料申請' })).toBeVisible()
+  // Fix the data from the link in the message, then mark it handled.
+  await card.getByRole('link', { name: '修改此人資料' }).click()
+  await admin
+    .getByRole('row', { name: new RegExp(name) })
+    .getByRole('button', { name: '編輯' })
+    .click()
+  await admin.getByLabel('姓名', { exact: true }).fill(`${name}修`)
+  await admin.getByRole('button', { name: '儲存' }).click()
+  await expect(admin.getByText('已更新系友資料')).toBeVisible()
+
+  await admin.goto('./admin/feedback')
+  await admin
+    .locator('[data-slot="card"]', { hasText: `E2E ${stamp}` })
+    .getByRole('button', { name: '標記為已處理' })
+    .click()
+  await expect(admin.getByText('已標記為已處理')).toBeVisible()
+
+  await visitor.goto(`./members?q=${encodeURIComponent(`${name}修`)}`)
+  await expect(visitor.getByText(`${name}修`)).toBeVisible()
 })
 
-test('member requests a profile change and the admin approves it', async ({ browser }) => {
-  const stamp = `E2E 介紹 ${Date.now()}`
-  const member = await browser.newPage()
-  await signIn(member, 'member@example.test')
-  await member.getByLabel('個人介紹', { exact: true }).fill(stamp)
-  await member.getByText('公開個人介紹').click()
-  await member.getByLabel('申請原因').fill('E2E：更新介紹')
-  await member.getByRole('button', { name: '送出修改申請' }).click()
-  await expect(member.getByText('已有申請審核中')).toBeVisible()
-
-  // Members cannot see the admin area.
-  await member.goto('./admin')
-  await expect(member.getByText('沒有權限')).toBeVisible()
-
-  const admin = await browser.newPage()
-  await signIn(admin, 'admin@example.test')
-  await admin.goto('./admin/reviews?tab=profile')
-  const card = admin.locator('[data-slot="card"]', { hasText: 'E2E：更新介紹' })
-  await expect(card.getByText(stamp)).toBeVisible()
-  await card.getByRole('button', { name: '核准' }).click()
-  await expect(admin.getByText('已核准')).toBeVisible()
-
-  await member.goto('./portal')
-  await member.getByRole('tab', { name: '申請紀錄' }).click()
-  await expect(member.getByText('審核通過').first()).toBeVisible()
-  await member.getByRole('link', { name: '查看公開頁面' }).click()
-  await expect(member.getByText(stamp)).toBeVisible()
+test('signed-in accounts that are not admins cannot open the admin area', async ({ page }) => {
+  await page.goto('./admin')
+  await expect(page.getByRole('heading', { level: 1, name: '管理員登入' })).toBeVisible()
+  await page.getByLabel('電子郵件').fill('nobody@example.test')
+  await page.getByRole('button', { name: '寄送驗證碼' }).click()
+  await expect(page.getByText('此信箱不是管理員帳號。')).toBeVisible()
 })
 
 test('admin imports csv, sees errors first, then exports a backup', async ({ browser }) => {
