@@ -39,7 +39,7 @@
 | member_change_requests | SELECT | ❌ | ❌ | 🔒 requester_id = uid | ✅ |
 | | INSERT | ❌ | ❌ | ⚙️ 🔒 member_id = current_member_id() | ⚙️ |
 | | UPDATE | ❌ | ❌ | ⚙️ 🔒 僅 needs_revision → pending，且只能改 proposed_data / reason | ⚙️ 審核 |
-| | DELETE | ❌ | ❌ | ❌（可「撤回」= 改狀態，見 Q8） | ❌ |
+| | DELETE | ❌ | ❌ | ❌（不提供撤回） | ❌ |
 | relationship_change_requests | SELECT | ❌ | ❌ | 🔒 | ✅ |
 | | INSERT | ❌ | ❌ | ⚙️ | ⚙️ |
 | | UPDATE | ❌ | ❌ | ⚙️ 🔒 補件 | ⚙️ 審核 |
@@ -68,7 +68,7 @@
 | --- | --- | --- |
 | `submit_binding_request(member_id, message)` | auth | 未綁定、目標成員未綁定、無其他 pending |
 | `submit_member_change_request(...)` | member | `member_id = current_member_id()`、白名單欄位 |
-| `submit_relationship_change_request(...)` | member | 雙方有效、同家族、預檢不成環（核准時再檢） |
+| `submit_relationship_change_request(...)` | member | 申請人綁定的 member 必須為 senior 或 junior、雙方有效、同家族、級別先後、預檢不成環（核准時再檢） |
 | `revise_*_request(id, ...)` | member | 本人、狀態為 needs_revision |
 | `approve_* / reject_* / request_revision_*` | admin | `is_super_admin()`、狀態為 pending（`FOR UPDATE` 鎖列） |
 | `admin_bind_account / admin_unbind_account` | admin | 一對一約束 |
@@ -84,4 +84,4 @@
 | `member-photos`（public） | ✅ | ❌ | ✅ |
 | `member-photos-pending`（private） | ❌ | 🔒 僅 `/{uid}/` 路徑、限 image/*、≤ 2MB | ✅ |
 
-照片 URL 只有在 `show_photo = true` 時才會出現在 public view；但 `member-photos` 為公開 bucket，知道路徑即可讀取。為避免未公開照片外洩，**撤銷公開時同步將檔案移回私有 bucket**（Edge Function），或改用 signed URL（待確認 Q6）。
+照片 URL 只有在 `show_photo = true` 時才會出現在 public view；但 `member-photos` 為公開 bucket，知道路徑即可讀取。為避免未公開照片外洩，**撤銷公開時同步將檔案移回私有 bucket**（Edge Function）（決策 Q6）。

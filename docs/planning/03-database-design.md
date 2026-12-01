@@ -35,7 +35,6 @@ erDiagram
     uuid auth_user_id "synced from bindings"
     text photo_url
     text introduction
-    boolean public_visibility
     boolean show_photo
     boolean show_introduction
     boolean is_active
@@ -136,7 +135,7 @@ erDiagram
 
 ### members
 - `family_id` NOT NULL（每人必屬一家族；若需要「尚未分家」請見 Q 清單）。
-- `student_year` NOT NULL，`CHECK (student_year BETWEEN 80 AND 200)`（以民國學年度為例，待確認）。
+- `student_year` NOT NULL，`CHECK (student_year BETWEEN 1 AND 200)`，民國年級別，顯示為「112 級」。
 - `name` 不設 UNIQUE（同名同姓可能存在），重複偵測於匯入與新增時以 `(name, student_year, family_id)` 作警告。
 - 軟刪除：`deleted_at` 非 NULL 即視為刪除，公開 view 與關係 trigger 皆排除。
 - `version` 由 `BEFORE UPDATE` trigger 自動 +1；`updated_at` 同理。
@@ -151,7 +150,7 @@ erDiagram
   2. 雙方 `is_active AND deleted_at IS NULL`。
   3. 雙方 `family_id` 相同。
   4. 循環檢查：從 `NEW.junior_id` 沿 senior→junior 方向 recursive CTE 搜尋，若能到達 `NEW.senior_id` 則拒絕。
-  5. （待確認 Q4）屆別順序：`senior.student_year < junior.student_year`。
+  5. 級別順序：`senior.student_year < junior.student_year`（同級不可為直屬）。
 - 人員改家族時（`members` `BEFORE UPDATE OF family_id`）：若仍有關係會變成跨家族則拒絕，要求管理員先處理關係。
 
 ### user_roles
@@ -170,7 +169,7 @@ erDiagram
 ### member_change_requests
 - `request_type`：`name` / `student_year` / `family` / `photo` / `introduction` / `visibility` / `multiple`。
 - `current_data`：送出時由 RPC 從正式資料抓取（含 `version`），不信任前端。
-- `proposed_data`：只允許白名單 key（`name`, `student_year`, `family_id`, `photo_path`, `introduction`, `public_visibility`, `show_photo`, `show_introduction`）。
+- `proposed_data`：只允許白名單 key（`name`, `student_year`, `family_id`, `photo_path`, `introduction`, `show_photo`, `show_introduction`）。
 - `status` CHECK IN (`pending`, `approved`, `rejected`, `needs_revision`)。
 - `needs_revision` 時申請人可修改 `proposed_data` / `reason` 並重新送出（狀態回 pending）。
 
@@ -196,7 +195,7 @@ erDiagram
 | `public_family_graph(family_id)` | function | 該家族 nodes + edges（一次取回供排版） |
 
 - View 以 owner 權限執行（非 `security_invoker`），底層表對 anon 不開放 SELECT，因此訪客只能看到 view 投影出的欄位。
-- 未公開成員在族譜中的呈現方式待確認（Q1）。
+- 依決策 Q1，所有有效（`is_active AND deleted_at IS NULL`）成員皆公開。
 
 ## 3.4 索引
 

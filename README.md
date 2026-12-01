@@ -23,7 +23,7 @@
 | 07 | [專案目錄結構](docs/planning/07-project-structure.md) |
 | 08 | [開發計畫 Phase 1–10](docs/planning/08-development-plan.md) |
 | 09 | [技術風險與解決方案](docs/planning/09-technical-risks.md) |
-| 10 | [待確認問題](docs/planning/10-open-questions.md) |
+| 10 | [已確認決策](docs/planning/10-open-questions.md) |
 
 ## 貢獻
 
