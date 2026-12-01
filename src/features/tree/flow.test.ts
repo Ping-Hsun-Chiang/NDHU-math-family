@@ -27,8 +27,7 @@ async function build(selectedId: string | null, matchIds: string[] = []) {
   })
 }
 
-const memberNodes = (els: Awaited<ReturnType<typeof build>>) =>
-  els.nodes.filter((n): n is MemberFlowNode => n.type === 'member')
+const memberNodes = (els: Awaited<ReturnType<typeof build>>): MemberFlowNode[] => els.nodes
 
 describe('buildFlowElements', () => {
   it('creates exactly one node per member and one edge per relationship', async () => {
@@ -46,15 +45,6 @@ describe('buildFlowElements', () => {
     const intoC = els.edges.filter((e) => e.target === 'c')
     expect(intoC).toHaveLength(2)
     expect(new Set(intoC.map((e) => e.source))).toEqual(new Set(['a', 'b']))
-  })
-
-  it('adds one year label per generation row', async () => {
-    const els = await build(null)
-    expect(els.nodes.filter((n) => n.type === 'year').map((n) => n.id)).toEqual([
-      'year-100',
-      'year-101',
-      'year-102',
-    ])
   })
 
   it('highlights seniors and juniors of the selected member and dims the rest', async () => {

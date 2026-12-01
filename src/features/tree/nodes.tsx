@@ -19,10 +19,6 @@ export type MemberNodeData = {
 
 export type MemberFlowNode = Node<MemberNodeData, 'member'>
 
-// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
-export type YearNodeData = { year: number }
-export type YearFlowNode = Node<YearNodeData, 'year'>
-
 /** Below this zoom level nodes drop photos and secondary text to stay fast. */
 const DETAIL_ZOOM = 0.45
 
@@ -72,17 +68,6 @@ export const MemberNode = memo(function MemberNode({ data }: NodeProps<MemberFlo
         isConnectable={false}
         className="!opacity-0"
       />
-    </div>
-  )
-})
-
-export const YearNode = memo(function YearNode({ data }: NodeProps<YearFlowNode>) {
-  return (
-    <div
-      className="flex items-center justify-end pr-4 text-sm font-semibold text-primary/70"
-      style={{ width: 96, height: NODE_HEIGHT }}
-    >
-      {formatYear(data.year)}
     </div>
   )
 })

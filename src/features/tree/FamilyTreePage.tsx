@@ -40,10 +40,14 @@ import {
   type TreeGraph,
 } from '@/features/tree/layout/graph'
 import { nodeTypes } from '@/features/tree/node-types'
+import { YearAxis } from '@/features/tree/YearAxis'
 import { formatYear } from '@/lib/format'
 
 const ALL = 'all'
 const DEFAULT_DEPTH = 2
+/** Above this size the tree opens on the most recent 級 instead of everything. */
+const LARGE_FAMILY = 300
+const RECENT_YEARS = 6
 
 type TreeMember = PublicMember & { studentYear: number }
 
@@ -58,7 +62,8 @@ function TreeCanvas({ familyId }: { familyId: string }) {
   const focusId = params.get('focus')
   const nearOnly = params.get('near') === '1'
   const depth = Math.min(5, Math.max(1, parseYear(params.get('depth')) ?? DEFAULT_DEPTH))
-  const fromYear = parseYear(params.get('from'))
+  const fromParam = params.get('from')
+  const explicitFrom = parseYear(fromParam)
   const toYear = parseYear(params.get('to'))
 
   const graphQuery = useFamilyGraph(familyId)
@@ -94,6 +99,12 @@ function TreeCanvas({ familyId }: { familyId: string }) {
     [allMembers],
   )
 
+  // Large families open on the most recent 級 unless the URL already chose a
+  // range ("from=all" shows everything) or a member to focus on.
+  const autoRange =
+    fromParam === null && toYear === null && !focusId && allMembers.length > LARGE_FAMILY
+  const fromYear = autoRange ? (years.at(-RECENT_YEARS) ?? null) : explicitFrom
+
   // Apply 級 range, then optionally keep only generations near the focused member.
   const visible: TreeGraph<TreeMember> = useMemo(() => {
     const full: TreeGraph<TreeMember> = {
@@ -124,8 +135,9 @@ function TreeCanvas({ familyId }: { familyId: string }) {
   const matches = useMemo(() => {
     const q = search.trim()
     if (!q) return []
-    return visible.nodes.filter((m) => m.name.includes(q)).slice(0, 8)
-  }, [search, visible.nodes])
+    // Search the whole family, not just the rows currently shown.
+    return allMembers.filter((m) => m.name.includes(q)).slice(0, 8)
+  }, [search, allMembers])
 
   const elements = useMemo(() => {
     if (!layoutQuery.data) return { nodes: [], edges: [] }
@@ -208,9 +220,14 @@ function TreeCanvas({ familyId }: { familyId: string }) {
                     aria-selected={m.id === selectedId}
                     className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-muted"
                     onClick={() => {
-                      setSelectedId(m.id)
                       setSearch('')
-                      centerOn(m.id)
+                      if (layoutQuery.data?.nodes.has(m.id)) {
+                        setSelectedId(m.id)
+                        centerOn(m.id)
+                      } else {
+                        // Outside the current range: focus on them and nearby generations.
+                        setParam({ focus: m.id, near: '1', from: null, to: null })
+                      }
                     }}
                   >
                     <span>{m.name}</span>
@@ -228,7 +245,7 @@ function TreeCanvas({ familyId }: { familyId: string }) {
             <Select
               value={fromYear ? String(fromYear) : ALL}
               onValueChange={(v) => {
-                setParam({ from: v === ALL ? null : v })
+                setParam({ from: v })
               }}
             >
               <SelectTrigger id="tree-from" className="w-28" aria-label="起始級別">
@@ -311,6 +328,24 @@ function TreeCanvas({ familyId }: { familyId: string }) {
         </div>
       </div>
 
+      {autoRange ? (
+        <div className="flex flex-wrap items-center gap-2 border-b bg-secondary/60 px-4 py-2 text-sm">
+          <span>
+            這個家族共 {allMembers.length} 人，為了清楚閱讀，預設只顯示最近 {RECENT_YEARS}{' '}
+            個級別。可用搜尋定位或調整級別範圍。
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setParam({ from: ALL })
+            }}
+          >
+            顯示全部
+          </Button>
+        </div>
+      ) : null}
+
       {/* Canvas */}
       <div className="relative min-h-[60svh] flex-1">
         {graphQuery.isPending || layoutQuery.isPending ? (
@@ -331,7 +366,7 @@ function TreeCanvas({ familyId }: { familyId: string }) {
             edges={elements.edges}
             nodeTypes={nodeTypes}
             fitView
-            fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
+            fitViewOptions={{ padding: 0.15, maxZoom: 1, minZoom: 0.35 }}
             minZoom={0.05}
             maxZoom={2}
             nodesDraggable={false}
@@ -339,7 +374,7 @@ function TreeCanvas({ familyId }: { familyId: string }) {
             edgesFocusable={false}
             onlyRenderVisibleElements
             onNodeClick={(_, node) => {
-              if (node.type === 'member') setSelectedId(node.id)
+              setSelectedId(node.id)
             }}
             onPaneClick={() => {
               setSelectedId(null)
@@ -347,13 +382,9 @@ function TreeCanvas({ familyId }: { familyId: string }) {
             aria-label="家族族譜圖"
           >
             <Background gap={24} color="var(--border)" />
+            <YearAxis rows={layoutQuery.data.rows} />
             <Controls showInteractive={false} position="bottom-left" />
-            <MiniMap
-              pannable
-              zoomable
-              className="!hidden md:!block"
-              nodeColor={(n) => (n.type === 'member' ? 'var(--primary)' : 'transparent')}
-            />
+            <MiniMap pannable zoomable className="!hidden md:!block" nodeColor="var(--primary)" />
           </ReactFlow>
         )}
 

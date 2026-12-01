@@ -1,8 +1,8 @@
 import { type Edge, MarkerType } from '@xyflow/react'
 
-import { NODE_HEIGHT, type TreeLayout } from '@/features/tree/layout/computeLayout'
+import type { TreeLayout } from '@/features/tree/layout/computeLayout'
 import { lineageEdges, type TreeEdgeInput, type TreeNodeInput } from '@/features/tree/layout/graph'
-import type { HighlightState, MemberFlowNode, YearFlowNode } from '@/features/tree/nodes'
+import type { HighlightState, MemberFlowNode } from '@/features/tree/nodes'
 
 export interface FlowInput {
   nodes: (TreeNodeInput & { photoPath: string | null })[]
@@ -14,7 +14,7 @@ export interface FlowInput {
 }
 
 export interface FlowElements {
-  nodes: (MemberFlowNode | YearFlowNode)[]
+  nodes: MemberFlowNode[]
   edges: Edge[]
 }
 
@@ -52,12 +52,10 @@ export function buildFlowElements(input: FlowInput): FlowElements {
     return hasSelection ? 'dimmed' : 'none'
   }
 
-  const flowNodes: (MemberFlowNode | YearFlowNode)[] = []
-  let minX = Number.POSITIVE_INFINITY
+  const flowNodes: MemberFlowNode[] = []
   for (const node of nodes) {
     const position = layout.nodes.get(node.id)
     if (!position) continue
-    minX = Math.min(minX, position.x)
     flowNodes.push({
       id: node.id,
       type: 'member',
@@ -71,23 +69,6 @@ export function buildFlowElements(input: FlowInput): FlowElements {
         highlight: highlightOf(node.id),
       },
     })
-  }
-
-  // Year labels on the left of each generation row.
-  if (Number.isFinite(minX)) {
-    for (const row of layout.rows) {
-      flowNodes.push({
-        id: `year-${row.year}`,
-        type: 'year',
-        position: { x: minX - 120, y: row.y },
-        draggable: false,
-        selectable: false,
-        connectable: false,
-        focusable: false,
-        data: { year: row.year },
-        style: { height: NODE_HEIGHT },
-      })
-    }
   }
 
   const flowEdges: Edge[] = edges
