@@ -20,8 +20,6 @@ export interface PublicMember {
   studentYear: number
   familyId: string
   familyName: string
-  photoPath: string | null
-  introduction: string | null
   createdAt: string
 }
 
@@ -65,8 +63,6 @@ export function toPublicMember(row: Views['public_members']['Row']): PublicMembe
     studentYear: required(row.student_year, 'public_members.student_year'),
     familyId: required(row.family_id, 'public_members.family_id'),
     familyName: required(row.family_name, 'public_members.family_name'),
-    photoPath: row.photo_url,
-    introduction: row.introduction,
     createdAt: required(row.created_at, 'public_members.created_at'),
   }
 }
@@ -89,8 +85,7 @@ export function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value)
 }
 
-const MEMBER_COLUMNS =
-  'id, name, student_year, family_id, family_name, photo_url, introduction, created_at'
+const MEMBER_COLUMNS = 'id, name, student_year, family_id, family_name, created_at'
 
 export async function fetchStats(): Promise<PublicStats> {
   const { data, error } = await getSupabase().from('public_stats').select('*').single()
@@ -284,21 +279,4 @@ export async function fetchFamilyGraph(familyId: string): Promise<FamilyGraph> {
     members: members.map(toPublicMember),
     relationships: relationships.map(toPublicRelationship),
   }
-}
-
-/** Signs photo paths. Storage RLS only signs photos that are publicly shown. */
-export async function fetchPhotoUrls(paths: readonly string[]): Promise<Record<string, string>> {
-  const unique = [...new Set(paths)]
-  const result: Record<string, string> = {}
-  const chunkSize = 200
-  for (let i = 0; i < unique.length; i += chunkSize) {
-    const { data, error } = await getSupabase()
-      .storage.from('member-photos')
-      .createSignedUrls(unique.slice(i, i + chunkSize), 60 * 60)
-    if (error) throw error
-    for (const item of data) {
-      if (item.path && item.signedUrl && !item.error) result[item.path] = item.signedUrl
-    }
-  }
-  return result
 }

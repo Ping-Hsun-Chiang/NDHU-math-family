@@ -6,7 +6,7 @@ import { computeLayout } from '@/features/tree/layout/computeLayout'
 import type { MemberFlowNode } from '@/features/tree/nodes'
 
 const elk = new ELK()
-const node = (id: string, studentYear: number) => ({ id, name: id, studentYear, photoPath: null })
+const node = (id: string, studentYear: number) => ({ id, name: id, studentYear })
 
 const nodes = [node('a', 100), node('b', 100), node('c', 101), node('d', 102), node('x', 101)]
 const edges = [
@@ -23,7 +23,6 @@ async function build(selectedId: string | null, matchIds: string[] = []) {
     layout,
     selectedId,
     matchIds: new Set(matchIds),
-    photoUrls: {},
   })
 }
 

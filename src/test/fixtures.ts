@@ -17,17 +17,12 @@ function member(id: string, name: string, studentYear: number): PublicMember {
     studentYear,
     familyId: FAMILY_A.id,
     familyName: FAMILY_A.name,
-    photoPath: null,
-    introduction: null,
     createdAt: '2026-12-01T00:00:00Z',
   }
 }
 
 export const SENIOR = member('a0000000-0000-4000-8000-000000000001', '陳學長', 110)
-export const ME = {
-  ...member('a0000000-0000-4000-8000-000000000002', '林本人', 111),
-  introduction: '大家好，我是林本人。',
-}
+export const ME = member('a0000000-0000-4000-8000-000000000002', '林本人', 111)
 export const JUNIOR_1 = member('a0000000-0000-4000-8000-000000000003', '黃學妹', 112)
 export const JUNIOR_2 = member('a0000000-0000-4000-8000-000000000004', '張學弟', 112)
 

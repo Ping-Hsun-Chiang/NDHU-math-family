@@ -13,7 +13,6 @@ export type HighlightState = 'none' | 'selected' | 'ancestor' | 'descendant' | '
 export type MemberNodeData = {
   name: string
   studentYear: number
-  photoUrl: string | undefined
   highlight: HighlightState
 }
 
@@ -46,9 +45,7 @@ export const MemberNode = memo(function MemberNode({ data }: NodeProps<MemberFlo
       title={`${data.name}（${formatYear(data.studentYear)}）`}
     >
       <Handle type="target" position={Position.Top} isConnectable={false} className="!opacity-0" />
-      {detailed ? (
-        <MemberAvatar name={data.name} src={data.photoUrl} className="size-9 shrink-0" />
-      ) : null}
+      {detailed ? <MemberAvatar name={data.name} className="size-9" /> : null}
       <div className="min-w-0">
         <p className={cn('truncate font-medium', detailed ? 'text-sm' : 'text-lg')}>{data.name}</p>
         {detailed ? (

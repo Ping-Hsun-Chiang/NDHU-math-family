@@ -28,7 +28,7 @@ import {
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { PublicMember } from '@/features/public/api'
-import { useFamilies, useFamilyGraph, usePhotoUrls } from '@/features/public/queries'
+import { useFamilies, useFamilyGraph } from '@/features/public/queries'
 import { buildFlowElements } from '@/features/tree/flow'
 import { computeLayout, NODE_HEIGHT, NODE_WIDTH } from '@/features/tree/layout/computeLayout'
 import { getElkEngine } from '@/features/tree/layout/elk-engine'
@@ -130,8 +130,6 @@ function TreeCanvas({ familyId }: { familyId: string }) {
     staleTime: Infinity,
   })
 
-  const photos = usePhotoUrls(visible.nodes.map((m) => m.photoPath))
-
   const matches = useMemo(() => {
     const q = search.trim()
     if (!q) return []
@@ -147,9 +145,8 @@ function TreeCanvas({ familyId }: { familyId: string }) {
       layout: layoutQuery.data,
       selectedId,
       matchIds: new Set(matches.map((m) => m.id)),
-      photoUrls: photos.data,
     })
-  }, [layoutQuery.data, visible, selectedId, matches, photos.data])
+  }, [layoutQuery.data, visible, selectedId, matches])
 
   function centerOn(id: string) {
     const position = layoutQuery.data?.nodes.get(id)
@@ -394,11 +391,7 @@ function TreeCanvas({ familyId }: { familyId: string }) {
             className="absolute top-3 right-3 z-10 w-[min(20rem,calc(100%-1.5rem))] rounded-xl border bg-card p-4 shadow-lg"
           >
             <div className="flex items-start gap-3">
-              <MemberAvatar
-                name={selected.name}
-                src={selected.photoPath ? photos.data?.[selected.photoPath] : undefined}
-                className="size-12"
-              />
+              <MemberAvatar name={selected.name} className="size-12" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{selected.name}</p>
                 <Badge variant="secondary" className="mt-1">

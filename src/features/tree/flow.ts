@@ -5,12 +5,11 @@ import { lineageEdges, type TreeEdgeInput, type TreeNodeInput } from '@/features
 import type { HighlightState, MemberFlowNode } from '@/features/tree/nodes'
 
 export interface FlowInput {
-  nodes: (TreeNodeInput & { photoPath: string | null })[]
+  nodes: TreeNodeInput[]
   edges: TreeEdgeInput[]
   layout: TreeLayout
   selectedId: string | null
   matchIds: ReadonlySet<string>
-  photoUrls: Record<string, string> | undefined
 }
 
 export interface FlowElements {
@@ -27,7 +26,7 @@ const EDGE_COLOR = {
 
 /** Turns domain data + layout into React Flow nodes / edges with highlight states. */
 export function buildFlowElements(input: FlowInput): FlowElements {
-  const { nodes, edges, layout, selectedId, matchIds, photoUrls } = input
+  const { nodes, edges, layout, selectedId, matchIds } = input
   const hasSelection = selectedId !== null && layout.nodes.has(selectedId)
 
   const ancestors = new Set<string>()
@@ -65,7 +64,6 @@ export function buildFlowElements(input: FlowInput): FlowElements {
       data: {
         name: node.name,
         studentYear: node.studentYear,
-        photoUrl: node.photoPath ? photoUrls?.[node.photoPath] : undefined,
         highlight: highlightOf(node.id),
       },
     })

@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type { MemberSort } from '@/features/public/api'
-import { useFamilies, useMembers, usePhotoUrls, useStats } from '@/features/public/queries'
+import { useFamilies, useMembers, useStats } from '@/features/public/queries'
 import { formatNumber, formatYear } from '@/lib/format'
 
 const PAGE_SIZE = 24
@@ -77,7 +77,6 @@ export default function MemberDirectoryPage() {
   const families = useFamilies()
   const stats = useStats()
   const members = useMembers({ search, year, familyId, sort, page, pageSize: PAGE_SIZE })
-  const photos = usePhotoUrls(members.data?.members.map((m) => m.photoPath) ?? [])
 
   const years: number[] = []
   if (stats.data?.yearMin != null && stats.data.yearMax != null) {
@@ -206,10 +205,7 @@ export default function MemberDirectoryPage() {
                     to={`/members/${member.id}`}
                     className="flex items-center gap-3 rounded-lg border bg-card p-3 transition-colors hover:bg-muted"
                   >
-                    <MemberAvatar
-                      name={member.name}
-                      src={member.photoPath ? photos.data?.[member.photoPath] : undefined}
-                    />
+                    <MemberAvatar name={member.name} />
                     <div className="min-w-0">
                       <p className="truncate font-medium">{member.name}</p>
                       <p className="truncate text-sm text-muted-foreground">

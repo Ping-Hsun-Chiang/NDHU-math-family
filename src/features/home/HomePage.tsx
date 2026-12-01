@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SITE } from '@/config/site'
-import { useLatestMembers, usePhotoUrls, useStats } from '@/features/public/queries'
+import { useLatestMembers, useStats } from '@/features/public/queries'
 import { formatNumber, formatYear, formatYearRange } from '@/lib/format'
 
 function StatCard({
@@ -84,7 +84,6 @@ function StatsSection() {
 
 function LatestMembers() {
   const latest = useLatestMembers(8)
-  const photos = usePhotoUrls(latest.data?.map((m) => m.photoPath) ?? [])
 
   if (latest.isError) {
     return <ErrorState error={latest.error} />
@@ -109,10 +108,7 @@ function LatestMembers() {
             to={`/members/${member.id}`}
             className="flex items-center gap-3 rounded-lg border bg-card p-3 transition-colors hover:bg-muted"
           >
-            <MemberAvatar
-              name={member.name}
-              src={member.photoPath ? photos.data?.[member.photoPath] : undefined}
-            />
+            <MemberAvatar name={member.name} />
             <div className="min-w-0">
               <p className="truncate font-medium">{member.name}</p>
               <p className="truncate text-sm text-muted-foreground">

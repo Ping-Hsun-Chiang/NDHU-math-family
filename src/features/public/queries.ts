@@ -7,7 +7,6 @@ import {
   fetchMember,
   fetchMemberRelations,
   fetchMembers,
-  fetchPhotoUrls,
   fetchStats,
   type MemberQuery,
 } from '@/features/public/api'
@@ -21,7 +20,6 @@ export const publicKeys = {
   member: (id: string) => [...publicKeys.all, 'member', id] as const,
   relations: (id: string) => [...publicKeys.all, 'relations', id] as const,
   graph: (familyId: string) => [...publicKeys.all, 'graph', familyId] as const,
-  photos: (paths: readonly string[]) => [...publicKeys.all, 'photos', [...paths].sort()] as const,
 }
 
 export function useStats() {
@@ -57,16 +55,5 @@ export function useFamilyGraph(familyId: string | undefined) {
     queryKey: publicKeys.graph(familyId ?? ''),
     queryFn: () => fetchFamilyGraph(familyId ?? ''),
     enabled: Boolean(familyId),
-  })
-}
-
-/** Signed URLs expire after an hour; refresh well before that. */
-export function usePhotoUrls(paths: readonly (string | null)[]) {
-  const present = paths.filter((p): p is string => Boolean(p))
-  return useQuery({
-    queryKey: publicKeys.photos(present),
-    queryFn: () => fetchPhotoUrls(present),
-    enabled: present.length > 0,
-    staleTime: 45 * 60_000,
   })
 }

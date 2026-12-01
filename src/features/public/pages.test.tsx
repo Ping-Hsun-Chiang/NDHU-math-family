@@ -16,7 +16,6 @@ vi.mock('@/features/public/api', async (importOriginal) => {
     fetchMembers: vi.fn(),
     fetchMember: vi.fn(),
     fetchMemberRelations: vi.fn(),
-    fetchPhotoUrls: vi.fn(),
   }
 })
 
@@ -42,7 +41,6 @@ beforeEach(() => {
     seniors: [SENIOR],
     juniors: [JUNIOR_1, JUNIOR_2],
   })
-  vi.mocked(api.fetchPhotoUrls).mockResolvedValue({})
 })
 
 describe('HomePage', () => {
@@ -130,7 +128,6 @@ describe('MemberProfilePage', () => {
     renderRoute(`/members/${ME.id}`)
     expect(await screen.findByRole('heading', { level: 1, name: '林本人' })).toBeVisible()
     expect(screen.getByText('111 級')).toBeVisible()
-    expect(screen.getByText('大家好，我是林本人。')).toBeVisible()
 
     const seniors = (await screen.findByText('直屬學長姐')).closest('[data-slot="card"]')
     const juniors = screen.getByText('直屬學弟妹').closest('[data-slot="card"]')

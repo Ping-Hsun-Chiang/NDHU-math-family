@@ -29,8 +29,6 @@ describe('toPublicMember', () => {
         student_year: 112,
         family_id: 'f0000000-0000-4000-8000-000000000001',
         family_name: '數論家',
-        photo_url: null,
-        introduction: null,
         created_at: '2026-12-01T00:00:00Z',
       }),
     ).toEqual({
@@ -39,8 +37,6 @@ describe('toPublicMember', () => {
       studentYear: 112,
       familyId: 'f0000000-0000-4000-8000-000000000001',
       familyName: '數論家',
-      photoPath: null,
-      introduction: null,
       createdAt: '2026-12-01T00:00:00Z',
     })
   })
@@ -53,8 +49,6 @@ describe('toPublicMember', () => {
         student_year: 1,
         family_id: 'f',
         family_name: 'f',
-        photo_url: null,
-        introduction: null,
         created_at: 'x',
       } as unknown as MemberRow),
     ).toThrow()
