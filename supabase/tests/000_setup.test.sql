@@ -34,15 +34,14 @@ begin
 end;
 $$;
 
--- Make the given user the super admin (the documented manual SQL step).
-create or replace function tests.make_super_admin(p_user_id uuid)
+-- Make the given user an admin (the documented manual SQL step).
+create or replace function tests.make_admin(p_user_id uuid)
 returns void
 language sql
 security definer
 set search_path = ''
 as $$
-  insert into public.user_roles (user_id, role) values (p_user_id, 'super_admin')
-  on conflict (user_id) do update set role = 'super_admin';
+  insert into public.admins (user_id) values (p_user_id) on conflict do nothing;
 $$;
 
 -- Act as an authenticated user for the rest of the transaction.
@@ -92,9 +91,8 @@ set search_path = ''
 as $$
 begin
   truncate table
-    public.admin_logs, public.relationship_change_requests, public.member_change_requests,
-    public.account_binding_requests, public.member_account_bindings, public.user_roles,
-    public.relationships, public.member_private_info, public.members, public.families;
+    public.admin_logs, public.feedback, public.admins,
+    public.relationships, public.members, public.families;
   delete from auth.users;
 end;
 $$;
