@@ -79,6 +79,10 @@ export function getErrorCode(error: unknown): string | null {
 export function toUserMessage(error: unknown, fallback = '發生錯誤，請稍後再試。'): string {
   if (!isErrorLike(error)) return fallback
   const code = getErrorCode(error)
+  // Import errors carry the exact file / row / reason in `details`.
+  if (code === 'IMPORT_INVALID' && typeof error.details === 'string' && error.details) {
+    return `匯入失敗，資料未寫入：${error.details}`
+  }
   if (code) return MESSAGES[code] ?? fallback
   if (typeof error.code === 'string' && error.code in SQLSTATE_MESSAGES) {
     return SQLSTATE_MESSAGES[error.code] ?? fallback

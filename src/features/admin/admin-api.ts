@@ -478,3 +478,49 @@ export async function fetchAdminLogs(query: {
   if (error) throw error
   return { rows: data, total: total ?? 0 }
 }
+
+// ---------------------------------------------------------------------------
+// Import / export
+// ---------------------------------------------------------------------------
+
+export interface BackupFile {
+  format: 'ndhu-math-family-backup'
+  version: number
+  exported_at: string
+  tables: {
+    families: FamilyRow[]
+    members: MemberRow[]
+    member_private_info: PrivateInfoRow[]
+    relationships: Tables['relationships']['Row'][]
+    user_roles: Tables['user_roles']['Row'][]
+    member_account_bindings: Tables['member_account_bindings']['Row'][]
+    account_binding_requests: Tables['account_binding_requests']['Row'][]
+    member_change_requests: Tables['member_change_requests']['Row'][]
+    relationship_change_requests: Tables['relationship_change_requests']['Row'][]
+    admin_logs: AdminLogRow[]
+  }
+}
+
+/** One consistent snapshot of every table (not limited by API page size). */
+export async function exportBackup(): Promise<BackupFile> {
+  const { data, error } = await getSupabase().rpc('admin_export_backup')
+  if (error) throw error
+  return data as unknown as BackupFile
+}
+
+export interface ImportResult {
+  families_created: number
+  families_updated: number
+  members_created: number
+  members_updated: number
+  relationships_created: number
+  relationships_skipped: number
+}
+
+export async function importBatch(payload: unknown): Promise<ImportResult> {
+  const { data, error } = await getSupabase().rpc('admin_import_batch', {
+    p_payload: payload as Json,
+  })
+  if (error) throw error
+  return data as unknown as ImportResult
+}
