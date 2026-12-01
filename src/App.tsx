@@ -1,3 +1,15 @@
+import { RouterProvider } from 'react-router'
+
+import { Toaster } from '@/components/ui/sonner'
+import { createAppRouter } from '@/router'
+
+const router = createAppRouter()
+
 export default function App() {
-  return <h1>東華應數家族族譜</h1>
+  return (
+    <>
+      <RouterProvider router={router} />
+      <Toaster richColors position="top-center" />
+    </>
+  )
 }
