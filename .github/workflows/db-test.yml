@@ -5,11 +5,13 @@ on:
     branches: [main]
     paths:
       - 'supabase/**'
+      - 'scripts/generate-seed.mjs'
       - '.github/workflows/db-test.yml'
   pull_request:
     branches: [main]
     paths:
       - 'supabase/**'
+      - 'scripts/generate-seed.mjs'
       - '.github/workflows/db-test.yml'
   workflow_dispatch:
 
@@ -32,7 +34,9 @@ jobs:
           version: 3.4.0
 
       - name: Start database and apply migrations
-        run: supabase db start
+        run: |
+          node scripts/generate-seed.mjs
+          supabase db start
 
       - name: Lint database functions
         run: supabase db lint --level warning --fail-on warning

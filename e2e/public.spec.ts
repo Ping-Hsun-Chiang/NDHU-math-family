@@ -23,9 +23,9 @@ test('deep links work under the repository sub-path', async ({ page }) => {
   // GitHub Pages serves 404.html for deep links; locally preview serves index.html.
   expect(response?.ok() ?? false).toBe(true)
   await expect(page.getByRole('heading', { level: 1, name: '家族' })).toBeVisible()
-  await expect(page.getByText('示範・數論家')).toBeVisible()
+  await expect(page.getByText('示範・第 1 家')).toBeVisible()
   await page.reload()
-  await expect(page.getByText('示範・數論家')).toBeVisible()
+  await expect(page.getByText('示範・第 1 家')).toBeVisible()
 })
 
 test('directory filters and opens a profile', async ({ page }) => {
@@ -42,7 +42,7 @@ test('family tree renders generations and highlights lineage', async ({ page }) 
   await expect(page).toHaveURL(/\/tree\/[0-9a-f-]{36}/)
   // Pick a seeded demo family; other tests may create small families.
   await page.getByRole('combobox', { name: '選擇家族' }).click()
-  await page.getByRole('option', { name: '示範・數論家' }).click()
+  await page.getByRole('option', { name: '示範・第 1 家' }).click()
   const canvas = page.getByLabel('家族族譜圖')
   // Layout runs in a worker; allow for CPU contention when many browsers run in parallel.
   await expect(canvas).toBeVisible({ timeout: 20_000 })

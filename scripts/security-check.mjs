@@ -12,7 +12,9 @@ import { join, resolve } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
 
 const API_URL = 'http://127.0.0.1:54321'
-const ANON_KEY = 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH'
+// Local stack key; CI passes the key reported by `supabase status`.
+const ANON_KEY =
+  process.env.VITE_SUPABASE_ANON_KEY ?? 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH'
 const MAILPIT = 'http://127.0.0.1:54324'
 
 const results = []

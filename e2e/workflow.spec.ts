@@ -108,17 +108,12 @@ test('admin imports csv, sees errors first, then exports a backup', async ({ bro
   await admin.goto('./admin/data')
 
   const stamp = Date.now()
-  const family = `E2E家${stamp}`
-  await admin.getByLabel('families.csv（家族）').setInputFiles({
-    name: 'families.csv',
-    mimeType: 'text/csv',
-    buffer: Buffer.from(`name,description\n${family},E2E 匯入`),
-  })
+  // Families are fixed; the CSV refers to family number 13.
   await admin.getByLabel('members.csv（人員）').setInputFiles({
     name: 'members.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(
-      `ref,name,student_year,family\nA,匯入學長${stamp},110,${family}\nB,匯入學妹${stamp},111,${family}`,
+      `ref,name,student_year,family\nA,匯入學長${stamp},110,13\nB,匯入學妹${stamp},111,13`,
     ),
   })
   // First a bad relationship (wrong year order) to prove nothing is written.
@@ -157,7 +152,7 @@ test('admin manages relationships and the database enforces the rules', async ({
   await signIn(admin, 'admin@example.test')
   await admin.goto('./admin/relationships')
   await admin.getByRole('combobox', { name: '家族' }).click()
-  await admin.getByRole('option', { name: '示範・數論家' }).click()
+  await admin.getByRole('option', { name: '示範・第 1 家' }).click()
   const rows = admin.locator('tbody tr')
   await expect(rows.first()).toBeVisible()
   const before = await rows.count()

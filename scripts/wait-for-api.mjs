@@ -1,7 +1,9 @@
 // `supabase db reset` restarts the API containers; wait until PostgREST and Auth
 // answer again so tests never start against a half-started stack.
 const API_URL = 'http://127.0.0.1:54321'
-const ANON_KEY = 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH'
+// Local stack key; CI passes the key reported by `supabase status`.
+const ANON_KEY =
+  process.env.VITE_SUPABASE_ANON_KEY ?? 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH'
 const checks = [`${API_URL}/rest/v1/public_stats?select=member_count`, `${API_URL}/auth/v1/health`]
 
 const deadline = Date.now() + 120_000
