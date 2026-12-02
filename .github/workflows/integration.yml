@@ -52,6 +52,13 @@ jobs:
       - name: End-to-end tests
         run: npx playwright test
 
+      - name: Show mail and auth logs
+        if: failure()
+        run: |
+          curl -s http://127.0.0.1:54324/api/v1/messages | head -c 2000; echo
+          docker ps --format '{{.Names}} {{.Status}}'
+          docker logs "$(docker ps --format '{{.Names}}' | grep auth)" 2>&1 | tail -40
+
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
