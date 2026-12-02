@@ -50,6 +50,23 @@ $$;
 create trigger families_touch_updated_at before update on public.families
   for each row execute function private.touch_updated_at();
 
+-- The 13 families are fixed: their numbers never change.
+create function private.families_keep_position()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.position is distinct from old.position then
+    raise exception 'FAMILY_FIXED' using errcode = '42501', detail = '家族編號固定為 1 到 13，不能修改';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger families_keep_position before update on public.families
+  for each row execute function private.families_keep_position();
+
 -- ---------------------------------------------------------------------------
 -- members: keep existing relationships valid when family or 級 changes
 -- ---------------------------------------------------------------------------

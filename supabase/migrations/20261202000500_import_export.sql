@@ -5,8 +5,8 @@
 --
 -- Payload (built by the admin UI from CSV files):
 -- {
---   "families":      [{ "id"?, "name", "description"?, "is_active"? }],
 --   "members":       [{ "id"?, "ref"?, "name", "student_year", "family" }],
+--                    family = 家族名稱、編號 1–13 或 id（13 個家族固定，不匯入）
 --   "relationships": [{ "senior", "junior" }]   -- member id or a `ref` from members
 -- }
 --
@@ -68,14 +68,12 @@ declare
   v_junior_id uuid;
   refs jsonb := '{}'::jsonb;
   counts jsonb := jsonb_build_object(
-    'families_created', 0, 'families_updated', 0,
     'members_created', 0, 'members_updated', 0,
     'relationships_created', 0, 'relationships_skipped', 0
   );
   err_message text;
   err_detail text;
   location text;
-  inserted boolean;
 begin
   perform private.assert_admin();
   if jsonb_typeof(p_payload) <> 'object' then
@@ -84,51 +82,6 @@ begin
 
   -- One summary log entry instead of thousands of row-level ones.
   perform set_config('app.skip_row_audit', 'on', true);
-
-  -- Families -----------------------------------------------------------------
-  row_no := 1;
-  for item in select * from jsonb_array_elements(coalesce(p_payload -> 'families', '[]')) loop
-    row_no := row_no + 1;
-    location := format('families.csv 第 %s 列', row_no);
-    if nullif(btrim(item ->> 'name'), '') is null then
-      perform private.import_fail(location, '缺少家族名稱');
-    end if;
-    begin
-      if nullif(item ->> 'id', '') is not null then
-        v_family_id := private.try_uuid(item ->> 'id');
-        update public.families
-        set name = btrim(item ->> 'name'),
-            description = nullif(btrim(item ->> 'description'), ''),
-            is_active = coalesce((item ->> 'is_active')::boolean, true)
-        where id = v_family_id;
-        if not found then
-          perform private.import_fail(location, '找不到 id 為 ' || (item ->> 'id') || ' 的家族');
-        end if;
-        counts := jsonb_set(counts, '{families_updated}', to_jsonb((counts ->> 'families_updated')::int + 1));
-      else
-        insert into public.families (name, description, is_active)
-        values (
-          btrim(item ->> 'name'),
-          nullif(btrim(item ->> 'description'), ''),
-          coalesce((item ->> 'is_active')::boolean, true)
-        )
-        on conflict (name) do update
-          set description = coalesce(excluded.description, public.families.description),
-              is_active = excluded.is_active
-        returning (xmax = 0) into inserted;
-        counts := jsonb_set(
-          counts,
-          case when inserted then '{families_created}' else '{families_updated}' end::text[],
-          to_jsonb((counts ->> case when inserted then 'families_created' else 'families_updated' end)::int + 1)
-        );
-      end if;
-    exception
-      when sqlstate 'P0001' then raise;
-      when others then
-        get stacked diagnostics err_message = message_text, err_detail = pg_exception_detail;
-        perform private.import_fail(location, coalesce(nullif(err_detail, ''), err_message));
-    end;
-  end loop;
 
   -- Members ------------------------------------------------------------------
   row_no := 1;
@@ -143,7 +96,9 @@ begin
     end if;
 
     select f.id into v_family_id from public.families f
-    where f.id = private.try_uuid(item ->> 'family') or f.name = btrim(item ->> 'family');
+    where f.id = private.try_uuid(item ->> 'family')
+       or f.name = btrim(item ->> 'family')
+       or f.position::text = btrim(item ->> 'family');
     if v_family_id is null then
       perform private.import_fail(location, '找不到家族「' || coalesce(item ->> 'family', '') || '」');
     end if;

@@ -3,10 +3,9 @@ begin;
 select no_plan();
 select tests.reset_data();
 
-insert into public.families (id, name) values ('f0000000-0000-0000-0000-00000000000a', '甲家');
 insert into public.members (id, name, student_year, family_id) values
-  ('a0000000-0000-0000-0000-000000000001', '學長', 110, 'f0000000-0000-0000-0000-00000000000a'),
-  ('a0000000-0000-0000-0000-000000000002', '學弟', 111, 'f0000000-0000-0000-0000-00000000000a');
+  ('a0000000-0000-0000-0000-000000000001', '學長', 110, tests.family(1)),
+  ('a0000000-0000-0000-0000-000000000002', '學弟', 111, tests.family(1));
 insert into public.relationships (senior_id, junior_id) values
   ('a0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000002');
 
@@ -19,7 +18,7 @@ select tests.authenticate_as_anon();
 
 select results_eq(
   $$select family_count, member_count, year_count, relationship_count from public.public_stats$$,
-  $$values (1, 2, 2, 1)$$,
+  $$values (13, 2, 2, 1)$$,
   'visitor reads real statistics'
 );
 select columns_are('public', 'public_members', array[
@@ -59,7 +58,7 @@ select is((select count(*)::int from public.members), 0, 'non-admin sees no base
 select is((select count(*)::int from public.feedback), 0, 'non-admin cannot read feedback');
 select throws_ok(
   $$insert into public.members (name, student_year, family_id)
-    values ('x', 110, 'f0000000-0000-0000-0000-00000000000a')$$,
+    values ('x', 110, tests.family(1))$$,
   '42501', null, 'non-admin cannot add members'
 );
 update public.members set name = '竄改';
@@ -80,13 +79,19 @@ select tests.authenticate_as('c0000000-0000-0000-0000-0000000000ad');
 select ok(public.is_admin(), 'admin is recognised');
 select lives_ok(
   $$insert into public.members (name, student_year, family_id)
-    values ('新系友', 112, 'f0000000-0000-0000-0000-00000000000a')$$,
+    values ('新系友', 112, tests.family(1))$$,
   'admin can add members'
 );
 select lives_ok(
   $$update public.members set name = '學長改名' where id = 'a0000000-0000-0000-0000-000000000001'$$,
   'admin can edit members'
 );
+select throws_ok($$insert into public.families (position, name) values (14, '新家')$$, '42501', null,
+  'even the admin cannot add a 14th family');
+select throws_ok($$delete from public.families where position = 13$$, '42501', null,
+  'even the admin cannot delete a family');
+select lives_ok($$update public.families set name = '數論家' where position = 1$$,
+  'admin can rename a family');
 select is((select count(*)::int from public.feedback), 1, 'admin reads feedback');
 select lives_ok(
   $$update public.feedback set status = 'done', handled_at = now(), handled_by = auth.uid()$$,

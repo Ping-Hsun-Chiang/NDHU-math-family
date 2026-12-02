@@ -3,9 +3,8 @@ begin;
 select no_plan();
 select tests.reset_data();
 
-insert into public.families (id, name) values ('f0000000-0000-0000-0000-00000000000a', '甲家');
 insert into public.members (id, name, student_year, family_id) values
-  ('a0000000-0000-0000-0000-000000000001', '王小明', 112, 'f0000000-0000-0000-0000-00000000000a');
+  ('a0000000-0000-0000-0000-000000000001', '王小明', 112, tests.family(1));
 
 -- No email settings: feedback is saved, nothing is sent.
 delete from vault.secrets where name in ('resend_api_key', 'feedback_notify_email', 'site_url');

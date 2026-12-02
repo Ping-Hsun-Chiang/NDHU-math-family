@@ -3,22 +3,22 @@ begin;
 select no_plan();
 select tests.reset_data();
 
-insert into public.families (id, name) values
-  ('f0000000-0000-0000-0000-00000000000a', '甲家'),
-  ('f0000000-0000-0000-0000-00000000000b', '乙家');
-
 insert into public.members (id, name, student_year, family_id) values
-  ('a0000000-0000-0000-0000-000000000001', '甲一', 110, 'f0000000-0000-0000-0000-00000000000a'),
-  ('a0000000-0000-0000-0000-000000000002', '甲二', 111, 'f0000000-0000-0000-0000-00000000000a'),
-  ('a0000000-0000-0000-0000-000000000003', '甲三', 112, 'f0000000-0000-0000-0000-00000000000a'),
-  ('a0000000-0000-0000-0000-000000000004', '甲四', 112, 'f0000000-0000-0000-0000-00000000000a'),
-  ('a0000000-0000-0000-0000-000000000005', '甲五', 113, 'f0000000-0000-0000-0000-00000000000a'),
-  ('b0000000-0000-0000-0000-000000000001', '乙一', 111, 'f0000000-0000-0000-0000-00000000000b');
+  ('a0000000-0000-0000-0000-000000000001', '甲一', 110, tests.family(1)),
+  ('a0000000-0000-0000-0000-000000000002', '甲二', 111, tests.family(1)),
+  ('a0000000-0000-0000-0000-000000000003', '甲三', 112, tests.family(1)),
+  ('a0000000-0000-0000-0000-000000000004', '甲四', 112, tests.family(1)),
+  ('a0000000-0000-0000-0000-000000000005', '甲五', 113, tests.family(1)),
+  ('b0000000-0000-0000-0000-000000000001', '乙一', 111, tests.family(2));
 
 -- Schema ----------------------------------------------------------------------
 select tables_are('public', array[
   'families', 'members', 'relationships', 'admins', 'feedback', 'admin_logs'
 ], 'only the lightweight tables exist');
+
+select columns_are('public', 'families', array[
+  'id', 'position', 'name', 'description', 'created_at', 'updated_at'
+], 'families store only number, name and description');
 
 select columns_are('public', 'members', array[
   'id', 'name', 'student_year', 'family_id', 'created_at', 'updated_at'
@@ -56,7 +56,7 @@ select is(
 );
 select lives_ok(
   $$insert into public.members (name, student_year, family_id)
-    values ('無直屬', 114, 'f0000000-0000-0000-0000-00000000000a')$$,
+    values ('無直屬', 114, tests.family(1))$$,
   'a member without known relationships can be added'
 );
 
@@ -104,7 +104,7 @@ select ok(
 
 -- Member updates ----------------------------------------------------------------------
 select throws_ok(
-  $$update public.members set family_id = 'f0000000-0000-0000-0000-00000000000b'
+  $$update public.members set family_id = tests.family(2)
     where id = 'a0000000-0000-0000-0000-000000000002'$$,
   '23514', 'MEMBER_FAMILY_HAS_RELATIONSHIPS', 'family change with relationships is rejected'
 );
@@ -113,7 +113,7 @@ select throws_ok(
   '23514', 'MEMBER_YEAR_CONFLICT', '級 change that breaks seniority is rejected'
 );
 select lives_ok(
-  $$update public.members set family_id = 'f0000000-0000-0000-0000-00000000000b'
+  $$update public.members set family_id = tests.family(2)
     where id = 'a0000000-0000-0000-0000-000000000005'$$,
   'a member without relationships can change family'
 );
@@ -127,12 +127,20 @@ select is(
   'deleting a member deletes their relationships'
 );
 
--- Inactive family hides its members publicly ---------------------------------------------
-update public.families set is_active = false where id = 'f0000000-0000-0000-0000-00000000000b';
-select is(
-  (select count(*)::int from public.public_members where family_id = 'f0000000-0000-0000-0000-00000000000b'),
-  0,
-  'members of an inactive family are hidden'
+-- Families are fixed at 13 -----------------------------------------------------------
+select is((select count(*)::int from public.families), 13, 'there are exactly 13 families');
+select results_eq(
+  $$select array_agg(position order by position) from public.families$$,
+  $$select array_agg(n::smallint order by n) from generate_series(1, 13) n$$,
+  'families are numbered 1 to 13'
+);
+select throws_ok(
+  $$update public.families set position = 14 where position = 13$$,
+  '42501', 'FAMILY_FIXED', 'family numbers cannot change'
+);
+select lives_ok(
+  $$update public.families set name = '新名字', description = '介紹' where position = 3$$,
+  'families can be renamed and described'
 );
 
 -- Audit log ------------------------------------------------------------------------------

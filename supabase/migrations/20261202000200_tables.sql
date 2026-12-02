@@ -1,19 +1,27 @@
 -- The whole data model: families, members, relationships, plus admins,
 -- visitor feedback and an audit log.
 
+-- The department has exactly 13 families. They are created here and can only
+-- be renamed or described afterwards (no inserts or deletes through the API).
 create table public.families (
   id uuid primary key default gen_random_uuid(),
+  position smallint not null,
   name text not null,
   description text,
-  is_active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  constraint families_position_unique unique (position),
+  constraint families_position_range check (position between 1 and 13),
   constraint families_name_unique unique (name),
   constraint families_name_length check (char_length(btrim(name)) between 1 and 50),
   constraint families_description_length check (description is null or char_length(description) <= 2000)
 );
 
-comment on table public.families is '家族';
+comment on table public.families is '家族（固定 13 個，依 position 排序）';
+
+-- Placeholder names; rename them in the admin area.
+insert into public.families (position, name)
+select n, '第 ' || n || ' 家' from generate_series(1, 13) as n;
 
 create table public.members (
   id uuid primary key default gen_random_uuid(),

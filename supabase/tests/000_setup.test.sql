@@ -91,10 +91,24 @@ set search_path = ''
 as $$
 begin
   truncate table
-    public.admin_logs, public.feedback, public.admins,
-    public.relationships, public.members, public.families;
+    public.admin_logs, public.feedback, public.admins, public.relationships, public.members;
+  -- The 13 families are fixed; tests name the first two 甲家 and 乙家.
+  update public.families set name = '第 ' || position || ' 家', description = null;
+  update public.families set name = '甲家' where position = 1;
+  update public.families set name = '乙家' where position = 2;
   delete from auth.users;
 end;
+$$;
+
+-- Id of fixed family number n (1-13).
+create or replace function tests.family(n integer)
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select id from public.families where position = n;
 $$;
 
 grant execute on all functions in schema tests to anon, authenticated;
