@@ -43,6 +43,9 @@ jobs:
           cat supabase.env | sed 's/^ANON_KEY=/VITE_SUPABASE_ANON_KEY=/; s/^API_URL=/VITE_SUPABASE_URL=/' | tr -d '"' > .env.local
           cat .env.local >> "$GITHUB_ENV"
 
+      - name: Wait for API and email template
+        run: WAIT_FOR_MAIL_TEMPLATE=1 node scripts/wait-for-api.mjs
+
       - name: Build
         run: npm run build
 
