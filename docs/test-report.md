@@ -1,31 +1,33 @@
 # 測試報告
 
-測試日期：2026-12-02（輕量化改版後）　環境：Windows 11、Node.js 24、本機 Supabase CLI 3.4.0（PostgreSQL 17）、Google Chrome
-示範資料：4 個家族、1,000 位系友、1,025 筆直屬關係
+測試日期：2026-12-02（固定 13 家、輕量化後）
+執行環境：前端測試在本機（Windows 11、Node.js 24）；資料庫、端對端與滲透測試在 GitHub Actions（Ubuntu、Supabase CLI 3.4.0、PostgreSQL 17、Google Chrome）
+示範資料：13 個家族、1,000 位系友（每次自動產生）
 
 ## 1. 總覽
 
-| 測試類型 | 指令 | 結果 |
+| 測試類型 | 在哪裡跑 | 結果 |
 | --- | --- | --- |
-| 資料庫函式靜態檢查 | `supabase db lint --level warning` | 0 個問題 |
-| 資料庫規則與權限（pgTAP） | `npm run db:test` | **74 / 74 通過** |
-| 前端單元與元件測試（Vitest） | `npm test` | **82 / 82 通過** |
-| 端對端（Playwright，正式建置、子路徑；桌機 / 手機 / 平板） | `npm run test:e2e` | **22 / 22 通過** |
-| REST 層級滲透測試 | `npm run test:security` | **11 / 11 通過** |
-| 型別、Lint、格式 | `npm run check` | 0 錯誤 |
+| 資料庫函式靜態檢查（db lint） | GitHub：Database Tests | 0 個問題 |
+| 資料庫規則與權限（pgTAP） | GitHub：Database Tests | **82 / 82 通過** |
+| 前端單元與元件測試（Vitest） | 本機 `npm test`、GitHub：CI | **82 / 82 通過** |
+| 端對端（Playwright，正式建置、子路徑；桌機 / 手機 / 平板） | GitHub：Integration Tests | **22 / 22 通過** |
+| REST 層級滲透測試 | GitHub：Integration Tests | **11 / 11 通過** |
+| 型別、Lint、格式 | 本機 `npm run check`、GitHub：CI | 0 錯誤 |
 
 ## 2. 資料規則（`supabase/tests/010_integrity.test.sql`）
 
 | 項目 | 結果 |
 | --- | --- |
 | 資料表只剩 6 張；`members` 只有姓名、級別、家族 | ✅ |
+| 固定 13 個家族（編號 1–13）；編號不能改；管理員也不能新增或刪除家族；名稱與介紹可改 | ✅ |
+| CSV 匯入不會新增家族；家族可用名稱或編號指定 | ✅ |
 | 單一直屬、多位學長姐、多位學弟妹；兩條邊不合併 | ✅ |
 | 無直屬關係的人可新增 | ✅ |
 | 阻擋：自我、重複、跨家族、同級、晚級擔任學長姐、修改成跨家族 | ✅ |
 | 循環偵測 | ✅ |
 | 有直屬時不可改家族；改級別不可破壞先後順序 | ✅ |
 | 刪除系友會一併刪除其直屬關係 | ✅ |
-| 停用家族時其成員不公開 | ✅ |
 | 操作紀錄自動寫入、不可修改或刪除 | ✅ |
 
 ## 3. 權限（`020_access.test.sql`、`npm run test:security`）
@@ -73,17 +75,20 @@
 
 ## 7. 輕量化成果
 
-| 項目 | 改版前 | 改版後 |
+| 項目 | 原始版本 | 現在 |
 | --- | --- | --- |
 | 資料表 | 10 張 | 6 張 |
 | Migration | 13 支 | 6 支 |
-| 前端功能模組 | 公開頁、系友中心、審核中心、帳號綁定、管理後台 | 公開頁、留言、管理後台 |
-| 本機 Supabase 容器 | 12 個 | 5 個 |
-| 正式網站建置大小 | — | 3.0 MB（首屏 JS gzip 232 KB；族譜頁另載 92 KB） |
-| 正式環境需要的服務 | Supabase（含 Storage） | Supabase（資料庫 + Auth），GitHub Pages |
+| 家族 | 可任意新增刪除 | 固定 13 個 |
+| 前端功能 | 公開頁、系友中心、審核中心、帳號綁定、管理後台 | 公開頁、留言、管理後台 |
+| `node_modules` | 442 MB | 283 MB（移除內建 Supabase CLI、shadcn CLI、字型、next-themes、zod） |
+| 本機 Docker | 必要（約 10.6 GB） | 不需要；需要 Docker 的測試在 GitHub 執行 |
+| 文件 | 17 份 | 3 份 |
+| repo 內的示範資料 | 228 KB（seed.sql） | 不存放，啟動時自動產生 |
 
 ## 8. 已知限制
 
 - GitHub Pages 深層連結的 HTTP 狀態碼為 404（畫面正常）。
 - 留言寄信需要 Resend 帳號；未設定時只能在後台查看留言。
-- 資料量很大的家族（>300 人）族譜預設只顯示最近 6 個級別，可按「顯示全部」。
+- 人數超過 300 人的家族，族譜預設只顯示最近 6 個級別，可按「顯示全部」。
+- 13 個家族目前是暫用名稱（第 1 家～第 13 家），需由管理員改成正式名稱。
