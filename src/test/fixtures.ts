@@ -2,6 +2,7 @@ import type { PublicFamily, PublicMember, PublicRelationship } from '@/features/
 
 export const FAMILY_A: PublicFamily = {
   id: 'f0000000-0000-4000-8000-00000000000a',
+  position: 1,
   name: '數論家',
   description: '測試用家族',
   memberCount: 4,

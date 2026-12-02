@@ -47,27 +47,21 @@ export async function fetchAdminOverview(): Promise<AdminOverview> {
 // ---------------------------------------------------------------------------
 
 export async function fetchAllFamilies(): Promise<FamilyRow[]> {
-  const { data, error } = await getSupabase().from('families').select('*').order('name')
+  const { data, error } = await getSupabase().from('families').select('*').order('position')
   if (error) throw error
   return data
 }
 
-export async function saveFamily(input: {
-  id?: string | undefined
+/** The 13 families are fixed; only the name and description can change. */
+export async function updateFamily(input: {
+  id: string
   name: string
   description: string | null
-  is_active: boolean
 }): Promise<void> {
-  const supabase = getSupabase()
-  const values = { name: input.name, description: input.description, is_active: input.is_active }
-  const { error } = input.id
-    ? await supabase.from('families').update(values).eq('id', input.id)
-    : await supabase.from('families').insert(values)
-  if (error) throw error
-}
-
-export async function deleteFamily(id: string): Promise<void> {
-  const { error } = await getSupabase().from('families').delete().eq('id', id)
+  const { error } = await getSupabase()
+    .from('families')
+    .update({ name: input.name, description: input.description })
+    .eq('id', input.id)
   if (error) throw error
 }
 
@@ -292,8 +286,6 @@ export async function exportBackup(): Promise<BackupFile> {
 }
 
 export interface ImportResult {
-  families_created: number
-  families_updated: number
   members_created: number
   members_updated: number
   relationships_created: number

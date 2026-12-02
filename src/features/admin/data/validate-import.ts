@@ -3,7 +3,7 @@ import { isUuid } from '@/features/public/api'
 
 /** Minimal view of the current official data used to validate an import. */
 export interface ExistingData {
-  families: { id: string; name: string }[]
+  families: { id: string; name: string; position: number }[]
   members: {
     id: string
     name: string
@@ -14,20 +14,18 @@ export interface ExistingData {
 }
 
 export interface ImportFiles {
-  families: CsvRow[]
   members: CsvRow[]
   relationships: CsvRow[]
 }
 
 export interface ImportIssue {
-  file: 'families.csv' | 'members.csv' | 'relationships.csv'
+  file: 'members.csv' | 'relationships.csv'
   /** Spreadsheet row number (header is row 1). */
   row: number
   message: string
 }
 
 export interface ImportPayload {
-  families: { id?: string; name: string; description?: string; is_active?: boolean }[]
   members: {
     id?: string
     ref?: string
@@ -42,15 +40,7 @@ export interface ImportValidation {
   errors: ImportIssue[]
   warnings: ImportIssue[]
   payload: ImportPayload
-  summary: { families: number; members: number; relationships: number }
-}
-
-function parseBool(value: string | undefined): boolean | undefined {
-  if (value === undefined || value === '') return undefined
-  const v = value.toLowerCase()
-  if (['true', '1', 'yes', 'y', '是'].includes(v)) return true
-  if (['false', '0', 'no', 'n', '否'].includes(v)) return false
-  return undefined
+  summary: { members: number; relationships: number }
 }
 
 interface Node {
@@ -67,54 +57,16 @@ interface Node {
 export function validateImport(files: ImportFiles, existing: ExistingData): ImportValidation {
   const errors: ImportIssue[] = []
   const warnings: ImportIssue[] = []
-  const payload: ImportPayload = { families: [], members: [], relationships: [] }
+  const payload: ImportPayload = { members: [], relationships: [] }
 
-  // Families -----------------------------------------------------------------
-  const familyIdByName = new Map(existing.families.map((f) => [f.name, f.id]))
-  const familyKeys = new Set(existing.families.map((f) => f.id))
-  const seenFamilyNames = new Set<string>()
-  files.families.forEach((row, i) => {
-    const line = i + 2
-    const name = row.name ?? ''
-    if (!name) {
-      errors.push({ file: 'families.csv', row: line, message: '缺少家族名稱（name）' })
-      return
-    }
-    if (name.length > 50)
-      errors.push({ file: 'families.csv', row: line, message: '家族名稱超過 50 字' })
-    if (seenFamilyNames.has(name)) {
-      errors.push({ file: 'families.csv', row: line, message: `家族「${name}」重複` })
-    }
-    seenFamilyNames.add(name)
-    if (row.id && !existing.families.some((f) => f.id === row.id)) {
-      errors.push({ file: 'families.csv', row: line, message: `找不到 id 為 ${row.id} 的家族` })
-    }
-    const isActive = parseBool(row.is_active)
-    if (row.is_active && isActive === undefined) {
-      errors.push({ file: 'families.csv', row: line, message: 'is_active 只能是 true 或 false' })
-    }
-    if (!row.id && familyIdByName.has(name)) {
-      warnings.push({
-        file: 'families.csv',
-        row: line,
-        message: `家族「${name}」已存在，將更新其資料`,
-      })
-    }
-    familyKeys.add(`name:${name}`)
-    payload.families.push({
-      ...(row.id ? { id: row.id } : {}),
-      name,
-      ...(row.description ? { description: row.description } : {}),
-      ...(isActive === undefined ? {} : { is_active: isActive }),
-    })
-  })
-
+  // Families are fixed (13); a member's family is given by name, number or id.
   const resolveFamily = (value: string): string | null => {
-    if (isUuid(value) && existing.families.some((f) => f.id === value)) return value
-    const id = familyIdByName.get(value)
-    if (id) return id
-    if (familyKeys.has(`name:${value}`)) return `name:${value}`
-    return null
+    const byId = existing.families.find((f) => f.id === value)
+    if (byId) return byId.id
+    const byName = existing.families.find((f) => f.name === value)
+    if (byName) return byName.id
+    const byPosition = existing.families.find((f) => String(f.position) === value)
+    return byPosition ? byPosition.id : null
   }
 
   // Members --------------------------------------------------------------------
@@ -289,7 +241,6 @@ export function validateImport(files: ImportFiles, existing: ExistingData): Impo
     warnings,
     payload,
     summary: {
-      families: payload.families.length,
       members: payload.members.length,
       relationships: payload.relationships.length,
     },

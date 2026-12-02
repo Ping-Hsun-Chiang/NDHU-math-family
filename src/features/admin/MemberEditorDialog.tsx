@@ -115,8 +115,7 @@ function EditorForm({
             <SelectContent>
               {families.map((f) => (
                 <SelectItem key={f.id} value={f.id}>
-                  {f.name}
-                  {f.is_active ? '' : '（停用）'}
+                  {f.position}. {f.name}
                 </SelectItem>
               ))}
             </SelectContent>

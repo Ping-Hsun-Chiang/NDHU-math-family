@@ -6,6 +6,8 @@ type Views = Database['public']['Views']
 /** Views return nullable columns in generated types; these narrow the ones that are NOT NULL in SQL. */
 export interface PublicFamily {
   id: string
+  /** Fixed family number, 1–13. */
+  position: number
   name: string
   description: string | null
   memberCount: number
@@ -47,6 +49,7 @@ function required<T>(value: T | null, field: string): T {
 export function toPublicFamily(row: Views['public_families']['Row']): PublicFamily {
   return {
     id: required(row.id, 'public_families.id'),
+    position: required(row.position, 'public_families.position'),
     name: required(row.name, 'public_families.name'),
     description: row.description,
     memberCount: row.member_count ?? 0,
@@ -104,7 +107,7 @@ export async function fetchFamilies(): Promise<PublicFamily[]> {
   const { data, error } = await getSupabase()
     .from('public_families')
     .select('*')
-    .order('name', { ascending: true })
+    .order('position', { ascending: true })
   if (error) throw error
   return data.map(toPublicFamily)
 }

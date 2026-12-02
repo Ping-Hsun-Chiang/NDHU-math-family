@@ -6,7 +6,10 @@
 //   node scripts/restore-backup.mjs backup.json --replace > restore.sql   # replace
 //
 // Merge (default): inserts rows whose id does not exist yet; existing rows are kept.
-// Replace: deletes families, members and relationships first, then inserts the backup.
+// Replace: deletes members and relationships first, then inserts the backup.
+//
+// The 13 families always exist; their names and descriptions are restored by
+// family number, and members are re-attached to the family with the same number.
 //
 // Admin accounts live in auth.users, which is not part of the JSON backup; admin
 // rights are restored only for users that still exist in the project.
@@ -50,19 +53,15 @@ const lines = [
 ]
 
 if (values.replace) {
-  lines.push(
-    'delete from public.relationships;',
-    'delete from public.members;',
-    'delete from public.families;',
-  )
+  lines.push('delete from public.relationships;', 'delete from public.members;')
 }
 
 const insert = (table, rows, conflict = '(id)') =>
   `insert into public.${table} select * from jsonb_populate_recordset(null::public.${table}, ${literal(rows)}) on conflict ${conflict} do nothing;`
 
 lines.push(
-  insert('families', t.families),
-  insert('members', t.members),
+  `update public.families f set name = b.name, description = b.description from jsonb_populate_recordset(null::public.families, ${literal(t.families)}) b where f.position = b.position;`,
+  `insert into public.members (id, name, student_year, family_id, created_at, updated_at) select m.id, m.name, m.student_year, f.id, m.created_at, m.updated_at from jsonb_populate_recordset(null::public.members, ${literal(t.members)}) m join jsonb_populate_recordset(null::public.families, ${literal(t.families)}) bf on bf.id = m.family_id join public.families f on f.position = bf.position on conflict (id) do nothing;`,
   // Oldest first so integrity triggers see seniors before juniors.
   insert('relationships', t.relationships),
   insert(

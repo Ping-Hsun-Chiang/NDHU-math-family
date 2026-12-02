@@ -20,15 +20,13 @@ import { toUserMessage } from '@/lib/errors'
 type FileKey = keyof ImportFiles
 
 const FILE_LABEL: Record<FileKey, string> = {
-  families: 'families.csv（家族）',
   members: 'members.csv（人員）',
   relationships: 'relationships.csv（直屬關係）',
 }
 
 const COLUMN_HELP: Record<FileKey, string> = {
-  families: 'id（更新既有家族時填）、name（必填）、description、is_active（true / false）',
   members:
-    'id（更新既有系友時填）、ref（本批次代號，供 relationships.csv 引用）、name、student_year（民國年級別）、family（家族名稱或 id）',
+    'id（更新既有系友時填）、ref（本批次代號，供 relationships.csv 引用）、name、student_year（民國年級別）、family（家族名稱或編號 1–13）',
   relationships: 'senior、junior：填系友 id 或 members.csv 的 ref',
 }
 
@@ -47,7 +45,6 @@ export default function DataAdminPage() {
       const backup = await exportBackup()
       return validateImport(
         {
-          families: files.families?.rows ?? [],
           members: files.members?.rows ?? [],
           relationships: files.relationships?.rows ?? [],
         },
@@ -89,7 +86,7 @@ export default function DataAdminPage() {
       } else if (kind === 'families') {
         download(
           `families-${stamp}.csv`,
-          toCsv(families, ['id', 'name', 'description', 'is_active']),
+          toCsv(families, ['id', 'position', 'name', 'description']),
         )
       } else if (kind === 'members') {
         download(
@@ -211,8 +208,8 @@ export default function DataAdminPage() {
           {validation ? (
             <div className="grid gap-3" aria-live="polite">
               <p className="text-sm">
-                將處理：家族 {validation.summary.families} 筆、人員 {validation.summary.members}{' '}
-                筆、直屬關係 {validation.summary.relationships} 筆。
+                將處理：人員 {validation.summary.members} 筆、直屬關係{' '}
+                {validation.summary.relationships} 筆。
               </p>
               {validation.errors.length > 0 ? (
                 <Alert variant="destructive">
@@ -255,8 +252,7 @@ export default function DataAdminPage() {
             <Alert>
               <AlertTitle>匯入完成</AlertTitle>
               <AlertDescription>
-                家族新增 {result.families_created}、更新 {result.families_updated}；人員新增{' '}
-                {result.members_created}、更新 {result.members_updated}；直屬關係新增{' '}
+                人員新增 {result.members_created}、更新 {result.members_updated}；直屬關係新增{' '}
                 {result.relationships_created}、略過 {result.relationships_skipped}。
               </AlertDescription>
             </Alert>

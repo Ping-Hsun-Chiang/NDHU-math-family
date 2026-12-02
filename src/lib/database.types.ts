@@ -35,14 +35,14 @@ export type Database = {
                   ]
                 },"families": {
                   Row: {
-                    "created_at": string,"description": string | null,"id": string,"is_active": boolean,"name": string,"updated_at": string
+                    "created_at": string,"description": string | null,"id": string,"name": string,"position": number,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"description"?: string | null,"id"?: string,"is_active"?: boolean,"name": string,"updated_at"?: string
+                    "created_at"?: string,"description"?: string | null,"id"?: string,"name": string,"position": number,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"description"?: string | null,"id"?: string,"is_active"?: boolean,"name"?: string,"updated_at"?: string
+                    "created_at"?: string,"description"?: string | null,"id"?: string,"name"?: string,"position"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -142,7 +142,7 @@ isOneToOne: false
           Views: {
             "public_families": {
                   Row: {
-                    "description": string | null,"id": string,"member_count": number | null,"name": string,"year_count": number | null,"year_max": number | null,"year_min": number | null
+                    "description": string | null,"id": string,"member_count": number | null,"name": string,"position": number,"year_count": number | null,"year_max": number | null,"year_min": number | null
                   }
                   ComputedFields: never
                   Relationships: [

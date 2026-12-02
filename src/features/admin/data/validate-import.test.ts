@@ -9,8 +9,8 @@ const SENIOR = 'a0000000-0000-4000-8000-000000000001'
 
 const existing: ExistingData = {
   families: [
-    { id: FAMILY, name: '甲家' },
-    { id: OTHER, name: '乙家' },
+    { id: FAMILY, name: '甲家', position: 1 },
+    { id: OTHER, name: '乙家', position: 2 },
   ],
   members: [
     { id: SENIOR, name: '學長', student_year: 100, family_id: FAMILY },
@@ -38,20 +38,18 @@ describe('validateImport', () => {
   it('accepts a valid batch with refs and existing ids', () => {
     const result = validateImport(
       {
-        families: [],
         members: csv('ref,name,student_year,family\nM1,學弟,101,甲家\nM2,學妹,102,甲家'),
         relationships: csv(`senior,junior\n${SENIOR},M1\nM1,M2\n${SENIOR},M2`),
       },
       existing,
     )
     expect(result.errors).toEqual([])
-    expect(result.summary).toEqual({ families: 0, members: 2, relationships: 3 })
+    expect(result.summary).toEqual({ members: 2, relationships: 3 })
   })
 
   it('validates required fields and families', () => {
     const result = validateImport(
       {
-        families: [],
         members: csv('name,student_year,family\n,101,甲家\n王,abc,甲家\n李,101,不存在'),
         relationships: [],
       },
@@ -64,7 +62,6 @@ describe('validateImport', () => {
   it('rejects unknown ids and references', () => {
     const result = validateImport(
       {
-        families: [],
         members: csv(
           'id,name,student_year,family\na0000000-0000-4000-8000-0000000000ff,x,101,甲家',
         ),
@@ -81,7 +78,6 @@ describe('validateImport', () => {
   it('rejects cross-family, year order and cycles', () => {
     const result = validateImport(
       {
-        families: [],
         members: csv('ref,name,student_year,family\nA,甲A,101,甲家\nB,甲B,101,甲家'),
         relationships: csv(
           `senior,junior\n${SENIOR},a0000000-0000-4000-8000-000000000002\nA,B\nA,${SENIOR}`,
@@ -99,7 +95,6 @@ describe('validateImport', () => {
   it('warns about possible duplicate members', () => {
     const result = validateImport(
       {
-        families: [],
         members: csv('name,student_year,family\n學長,100,甲家\n新人,101,甲家\n新人,101,甲家'),
         relationships: [],
       },
@@ -109,16 +104,15 @@ describe('validateImport', () => {
     expect(result.warnings.map((w) => w.row)).toEqual([2, 4])
   })
 
-  it('allows new families referenced by name in the same batch', () => {
+  it('accepts a family by number as well as by name', () => {
     const result = validateImport(
       {
-        families: csv('name,description\n丙家,新家族'),
-        members: csv('name,student_year,family\n丙一,110,丙家'),
+        members: csv('ref,name,student_year,family\nX,號碼家人,110,2\nY,名稱家人,110,乙家'),
         relationships: [],
       },
       existing,
     )
     expect(result.errors).toEqual([])
-    expect(result.payload.families).toEqual([{ name: '丙家', description: '新家族' }])
+    expect(result.summary).toEqual({ members: 2, relationships: 0 })
   })
 })
