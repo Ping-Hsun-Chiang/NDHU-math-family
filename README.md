@@ -3,7 +3,7 @@
 國立東華大學應用數學系家族族譜。
 
 - 網站：<https://ping-hsun-chiang.github.io/NDHU-math-family/>
-- 輕量設計：只保存**家族、姓名、系級、直屬關係**；訪客免登入瀏覽，只有管理員登入維護資料。
+- 輕量設計：只保存**家族（固定 13 個）、姓名、系級、直屬關係**；訪客免登入瀏覽，只有管理員登入維護資料。
 - 族譜採傳統世代樹狀圖：學長姐在上、學弟妹在下，同一級別同一列，支援多位直屬。
 
 ## 功能
@@ -15,7 +15,7 @@
 
 資料規則由資料庫強制：不可跨家族、學長姐級別必須早於學弟妹、不可重複、不可循環。
 
-訪客留言會存入資料庫，並可設定自動寄信通知管理員（[feedback-email.md](docs/feedback-email.md)）。
+訪客留言會存入資料庫，並可設定自動寄信通知管理員（[設定方式](docs/operations.md#3-留言寄信通知)）。
 
 ## 技術架構
 
@@ -27,22 +27,19 @@
 
 ## 文件
 
-| 文件                                     | 內容                                          |
-| ---------------------------------------- | --------------------------------------------- |
-| [部署說明](docs/deployment.md)           | Supabase 專案設定、GitHub Pages、上線檢查清單 |
-| [管理員建立](docs/admin-setup.md)        | 建立 / 交接管理員                             |
-| [留言寄信通知](docs/feedback-email.md)   | Resend 設定                                   |
-| [資料備份與還原](docs/backup-restore.md) | JSON 備份、還原腳本、資料庫備份               |
-| [測試報告](docs/test-report.md)          | 測試結果與效能數據                            |
-| [規劃文件](docs/planning/)               | 原始規劃與需求變更紀錄                        |
+| 文件                                    | 內容                             |
+| --------------------------------------- | -------------------------------- |
+| [architecture.md](docs/architecture.md) | 架構、資料、頁面、流程           |
+| [operations.md](docs/operations.md)     | 部署、管理員、留言寄信、備份還原 |
+| [test-report.md](docs/test-report.md)   | 測試結果                         |
 
 ## 本機開發
 
-需求：Node.js 22 以上；修改資料庫時才需要 Docker Desktop。
+需求：Node.js 22 以上。一般前端開發連線到雲端 Supabase 即可，不需要 Docker；只有要在本機跑資料庫時才需要 Docker Desktop（資料庫與端對端測試平常由 GitHub Actions 執行）。
 
 ```bash
 npm install
-npm run db:start          # 啟動本機 Supabase（只啟動需要的 5 個容器），載入 1,000 人示範資料
+npm run db:start          # （選用，需 Docker）啟動本機 Supabase 並載入 1,000 人示範資料
 cp .env.example .env.local
 # .env.local：
 #   VITE_SUPABASE_URL=http://127.0.0.1:54321
@@ -50,7 +47,7 @@ cp .env.example .env.local
 npm run dev               # http://localhost:5173/NDHU-math-family/
 ```
 
-本機管理員：`admin@example.test`（驗證碼寄到 Mailpit：<http://127.0.0.1:54324>）。示範家族名稱皆以「示範・」開頭，只存在本機。
+本機管理員：`admin@example.test`（驗證碼寄到 Mailpit：<http://127.0.0.1:54324>）。示範資料在每次啟動時自動產生，家族名稱以「示範・」開頭，只存在本機。
 
 | 指令                                        | 說明                                      |
 | ------------------------------------------- | ----------------------------------------- |
@@ -62,12 +59,12 @@ npm run dev               # http://localhost:5173/NDHU-math-family/
 | `npm run test:e2e`                          | 端對端測試（使用本機 Chrome）             |
 | `npm run test:security`                     | REST 層級滲透測試（需先 `npm run build`） |
 
-不需要本機資料庫時可執行 `npm run db:stop` 釋放記憶體。
+不需要本機資料庫時執行 `npm run db:stop`。Supabase CLI 不安裝在專案內，指令會在需要時以 `npx` 下載。
 
 ## 專案結構
 
 ```
-supabase/migrations   6 支 migration：資料表、規則、權限、匯入匯出、留言通知
+supabase/migrations   6 支 migration：資料表（含固定 13 家）、規則、權限、匯入匯出、留言通知
 supabase/tests        pgTAP 測試
 src/features          home / families / members / tree / feedback / auth / admin
 e2e                   Playwright 端對端測試
