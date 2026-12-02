@@ -25,7 +25,7 @@ export default function AuthCallbackPage() {
           <Alert variant="destructive" className="text-left">
             <AlertTitle>驗證連結無效或已過期</AlertTitle>
             <AlertDescription>
-              請回到登入頁重新取得驗證碼。
+              請回到登入頁重新寄送登入信，並用同一個瀏覽器打開信中的連結。
               <Button asChild size="sm" variant="outline" className="mt-2">
                 <Link to="/login">回到登入頁</Link>
               </Button>

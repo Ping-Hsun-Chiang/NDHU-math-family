@@ -37,7 +37,7 @@ async function signIn(page: Page, email: string) {
   await page.goto('./login')
   const started = Date.now()
   await page.getByLabel('電子郵件').fill(email)
-  await page.getByRole('button', { name: '寄送驗證碼' }).click()
+  await page.getByRole('button', { name: '寄送登入信' }).click()
   await expect(page.getByLabel('驗證碼')).toBeVisible()
   await page.getByLabel('驗證碼').fill(await latestCode(email, started))
   await page.getByRole('button', { name: '登入' }).click()
@@ -98,7 +98,7 @@ test('signed-in accounts that are not admins cannot open the admin area', async 
   await page.goto('./admin')
   await expect(page.getByRole('heading', { level: 1, name: '管理員登入' })).toBeVisible()
   await page.getByLabel('電子郵件').fill('nobody@example.test')
-  await page.getByRole('button', { name: '寄送驗證碼' }).click()
+  await page.getByRole('button', { name: '寄送登入信' }).click()
   await expect(page.getByText('此信箱不是管理員帳號。')).toBeVisible()
 })
 

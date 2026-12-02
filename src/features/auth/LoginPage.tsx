@@ -67,7 +67,7 @@ export default function LoginPage() {
             <h1 className="text-2xl font-semibold text-primary">管理員登入</h1>
           </CardTitle>
           <CardDescription>
-            僅供族譜管理員使用。輸入管理員信箱後，以信中的 6 位數驗證碼登入。
+            僅供族譜管理員使用。輸入管理員信箱後，點擊寄到信箱的登入連結即可登入。
             一般訪客不需要登入；若發現資料錯誤，請到「資料更正」留言。
           </CardDescription>
         </CardHeader>
@@ -110,7 +110,7 @@ export default function LoginPage() {
             <CardFooter className="mt-4">
               <Button type="submit" className="w-full" disabled={send.isPending}>
                 {send.isPending ? <Loader2 className="animate-spin" /> : <Mail />}
-                寄送驗證碼
+                寄送登入信
               </Button>
             </CardFooter>
           </form>
@@ -130,10 +130,11 @@ export default function LoginPage() {
           >
             <CardContent className="grid gap-2">
               <p className="text-sm text-muted-foreground">
-                驗證碼已寄到 <span className="font-medium text-foreground">{email.trim()}</span>
-                。請輸入信中的 6 位數驗證碼，或直接點擊信中的連結。
+                登入信已寄到 <span className="font-medium text-foreground">{email.trim()}</span>
+                。請用<strong>這個瀏覽器</strong>打開信中的登入連結；如果信中有 6
+                位數驗證碼，也可以直接輸入。
               </p>
-              <Label htmlFor="login-code">驗證碼</Label>
+              <Label htmlFor="login-code">驗證碼（若信中有）</Label>
               <Input
                 id="login-code"
                 inputMode="numeric"
