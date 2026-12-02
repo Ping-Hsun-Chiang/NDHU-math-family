@@ -14,6 +14,10 @@ const { values } = parseArgs({
     members: { type: 'string', default: '1000' },
     out: { type: 'string', default: resolve(import.meta.dirname, '..', 'supabase', 'seed.sql') },
     seed: { type: 'string', default: '20261201' },
+    // Demo data for a hosted project: no test admin account is created.
+    'no-admin': { type: 'boolean', default: false },
+    // Also write a SQL file that removes exactly these demo members again.
+    'cleanup-out': { type: 'string' },
   },
 })
 
@@ -130,21 +134,41 @@ for (let i = 0; i < relationships.length; i += chunk) {
   )
 }
 lines.push('')
-lines.push('-- Local admin account (sign in with the email code; mails go to Mailpit at :54324).')
-lines.push(
-  `insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token, email_change_token_new, email_change)` +
-    ` values (${sql(adminId)}, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'admin@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '');`,
-)
-lines.push(
-  `insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)` +
-    ` values (gen_random_uuid(), ${sql(adminId)}, ${sql(adminId)}, jsonb_build_object('sub', ${sql(adminId)}, 'email', 'admin@example.test', 'email_verified', true), 'email', now(), now(), now());`,
-)
-lines.push(`insert into public.admins (user_id) values (${sql(adminId)});`)
+if (!values['no-admin']) {
+  lines.push('-- Local admin account (sign in with the email code; mails go to Mailpit at :54324).')
+  lines.push(
+    `insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token, email_change_token_new, email_change)` +
+      ` values (${sql(adminId)}, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'admin@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '');`,
+  )
+  lines.push(
+    `insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)` +
+      ` values (gen_random_uuid(), ${sql(adminId)}, ${sql(adminId)}, jsonb_build_object('sub', ${sql(adminId)}, 'email', 'admin@example.test', 'email_verified', true), 'email', now(), now(), now());`,
+  )
+  lines.push(`insert into public.admins (user_id) values (${sql(adminId)});`)
+}
 lines.push('')
 lines.push('reset app.skip_row_audit;')
 lines.push('')
 
 writeFileSync(values.out, lines.join('\n'))
+
+if (values['cleanup-out']) {
+  const ids = members.map((m) => sql(m.id))
+  const cleanup = [
+    '-- Removes exactly the generated demo members (their relationships cascade).',
+    'begin;',
+    "set local app.skip_row_audit = 'on';",
+  ]
+  for (let i = 0; i < ids.length; i += 500) {
+    cleanup.push(`delete from public.members where id in (${ids.slice(i, i + 500).join(', ')});`)
+  }
+  cleanup.push(
+    "update public.families set name = '第 ' || position || ' 家', description = null where name like '示範・%';",
+    'commit;',
+    '',
+  )
+  writeFileSync(values['cleanup-out'], cleanup.join('\n'))
+}
 console.log(
   `Wrote ${values.out}: ${families.length} families, ${members.length} members, ${relationships.length} relationships.`,
 )
