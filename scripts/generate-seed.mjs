@@ -1,4 +1,5 @@
-// Generates supabase/seed.sql: clearly-labelled DEMO data for LOCAL development only.
+// Generates supabase/seed.sql (not committed): clearly-labelled DEMO data for LOCAL
+// development only. Runs automatically before `npm run db:start` / `db:reset`.
 // It is loaded by `supabase db reset` on the local stack and never runs in production.
 //
 // Usage:
@@ -39,25 +40,22 @@ const SURNAMES = '陳林黃張李王吳劉蔡楊許鄭謝郭洪曾邱廖賴周�
 const GIVEN = '宇柏辰承睿品妤欣怡家瑋子芸庭安晴恩佑翔宸彤涵蓁昀嘉凱思筠語喬'.split('')
 const sql = (text) => `'${String(text).replaceAll("'", "''")}'`
 
-const FAMILIES = [
-  { name: '示範・數論家', description: '本機開發用示範家族（非真實資料）。' },
-  { name: '示範・幾何家', description: '本機開發用示範家族（非真實資料）。' },
-  { name: '示範・代數家', description: '本機開發用示範家族（非真實資料）。' },
-  { name: '示範・分析家', description: '本機開發用示範家族（非真實資料）。' },
-]
+// The 13 families already exist (created by the migrations); demo data only
+// renames them so it is obvious they are not real.
+const FAMILY_COUNT = 13
 
 const targetMembers = Number(values.members)
 const firstYear = 100
 const lastYear = 113
 const yearCount = lastYear - firstYear + 1
 // Spread exactly `targetMembers` over every family × 級 cell (earlier cells get the remainder).
-const cellCount = FAMILIES.length * yearCount
+const cellCount = FAMILY_COUNT * yearCount
 const basePerCell = Math.floor(targetMembers / cellCount)
 const remainder = targetMembers % cellCount
 let cellIndex = 0
 const nextCellSize = () => basePerCell + (cellIndex++ < remainder ? 1 : 0)
 
-const families = FAMILIES.map((f) => ({ ...f, id: uuid() }))
+const families = Array.from({ length: FAMILY_COUNT }, (_, i) => ({ position: i + 1 }))
 const members = []
 const relationships = []
 
@@ -71,7 +69,7 @@ for (const family of families) {
         id: uuid(),
         name: `${pick(SURNAMES)}${pick(GIVEN)}${pick(GIVEN)}`,
         year,
-        familyId: family.id,
+        family: family.position,
       }
       members.push(member)
       cohort.push(member)
@@ -104,9 +102,8 @@ lines.push('-- Every family is prefixed with 「示範」. Never load this into 
 lines.push('')
 lines.push("set app.skip_row_audit = 'on';")
 lines.push('')
-lines.push('insert into public.families (id, name, description) values')
 lines.push(
-  families.map((f) => `  (${sql(f.id)}, ${sql(f.name)}, ${sql(f.description)})`).join(',\n') + ';',
+  "update public.families set name = '示範・第 ' || position || ' 家', description = '本機開發用示範家族（非真實資料）。';",
 )
 lines.push('')
 const chunk = 500
@@ -115,7 +112,10 @@ for (let i = 0; i < members.length; i += chunk) {
   lines.push(
     members
       .slice(i, i + chunk)
-      .map((m) => `  (${sql(m.id)}, ${sql(m.name)}, ${m.year}, ${sql(m.familyId)})`)
+      .map(
+        (m) =>
+          `  (${sql(m.id)}, ${sql(m.name)}, ${m.year}, (select id from public.families where position = ${m.family}))`,
+      )
       .join(',\n') + ';',
   )
 }

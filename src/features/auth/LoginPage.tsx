@@ -2,7 +2,6 @@ import { useMutation } from '@tanstack/react-query'
 import { Loader2, Mail } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
-import { z } from 'zod'
 
 import { PageContainer } from '@/components/common/PageHeader'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -21,8 +20,8 @@ import { sendLoginCode, verifyLoginCode } from '@/features/auth/api'
 import { useSession } from '@/features/auth/auth-context'
 import { safeNextPath } from '@/features/auth/redirect'
 
-const emailSchema = z.email({ error: '請輸入有效的電子郵件地址' })
-const codeSchema = z.string().regex(/^\d{6}$/, { error: '驗證碼為 6 位數字' })
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const CODE_PATTERN = /^\d{6}$/
 
 function authErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message.toLowerCase() : ''
@@ -78,13 +77,13 @@ export default function LoginPage() {
             noValidate
             onSubmit={(event) => {
               event.preventDefault()
-              const parsed = emailSchema.safeParse(email.trim())
-              if (!parsed.success) {
-                setFieldError(parsed.error.issues[0]?.message ?? '電子郵件格式錯誤')
+              const address = email.trim()
+              if (!EMAIL_PATTERN.test(address)) {
+                setFieldError('請輸入有效的電子郵件地址')
                 return
               }
               setFieldError(null)
-              send.mutate(parsed.data)
+              send.mutate(address)
             }}
           >
             <CardContent className="grid gap-2">
@@ -120,13 +119,13 @@ export default function LoginPage() {
             noValidate
             onSubmit={(event) => {
               event.preventDefault()
-              const parsed = codeSchema.safeParse(code.trim())
-              if (!parsed.success) {
-                setFieldError(parsed.error.issues[0]?.message ?? '驗證碼格式錯誤')
+              const token = code.trim()
+              if (!CODE_PATTERN.test(token)) {
+                setFieldError('驗證碼為 6 位數字')
                 return
               }
               setFieldError(null)
-              verify.mutate({ address: email.trim(), token: parsed.data })
+              verify.mutate({ address: email.trim(), token })
             }}
           >
             <CardContent className="grid gap-2">
