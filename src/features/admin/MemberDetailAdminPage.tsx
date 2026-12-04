@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRightLeft, Loader2, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, Check, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -266,6 +266,188 @@ function MoveFamily({ member, families }: { member: MemberRow; families: FamilyR
 // ---------------------------------------------------------------------------
 // Direct seniors / juniors
 // ---------------------------------------------------------------------------
+const KIND_LABEL = { senior: '直屬學長姐', junior: '直屬學弟妹' } as const
+
+/**
+ * Chooses who should be the senior / junior: an existing member of the same
+ * family, or a new member created on the spot. With `relationship` it replaces
+ * that link (one update); otherwise it adds a new link.
+ */
+function LinkEditor({
+  kind,
+  me,
+  excludeIds,
+  relationship,
+  onDone,
+}: {
+  kind: 'senior' | 'junior'
+  me: PublicMember
+  excludeIds: readonly string[]
+  relationship?: MemberLink | undefined
+  onDone: () => void
+}) {
+  const refresh = useRefresh()
+  const [picked, setPicked] = useState<PublicMember | null>(null)
+  const [newName, setNewName] = useState<string | null>(null)
+  const [newYear, setNewYear] = useState(
+    String(kind === 'senior' ? me.studentYear - 1 : me.studentYear + 1),
+  )
+  const [error, setError] = useState<string | null>(null)
+  const pickerId = `d-${kind}-${relationship?.relationshipId ?? 'new'}`
+
+  const link = (other: PublicMember) =>
+    saveRelationship({
+      id: relationship?.relationshipId,
+      seniorId: kind === 'senior' ? other.id : me.id,
+      juniorId: kind === 'senior' ? me.id : other.id,
+    })
+
+  const mutation = useMutation({
+    mutationFn: async (target: { existing: PublicMember } | { name: string; year: number }) => {
+      if ('existing' in target) {
+        await link(target.existing)
+        return target.existing.name
+      }
+      const id = await saveMember(undefined, {
+        name: target.name,
+        student_year: target.year,
+        family_id: me.familyId,
+      })
+      await link({ ...me, id, name: target.name, studentYear: target.year })
+      return target.name
+    },
+    onSuccess: async (name) => {
+      toast.success(
+        relationship
+          ? `已將${KIND_LABEL[kind]}「${relationship.member.name}」改為「${name}」`
+          : `已新增${KIND_LABEL[kind]}「${name}」`,
+      )
+      await refresh()
+      onDone()
+    },
+    onError: (e) => {
+      setError(toUserMessage(e))
+    },
+  })
+
+  const check = (other: PublicMember) =>
+    kind === 'senior' ? relationshipProblem(other, me) : relationshipProblem(me, other)
+
+  return (
+    <form
+      className="grid gap-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (newName !== null) {
+          const y = Number(newYear)
+          if (!newName.trim() || newName.trim().length > 50) {
+            setError('姓名需為 1 到 50 字')
+            return
+          }
+          if (!Number.isInteger(y) || y < 1 || y > 200) {
+            setError('級別需為 1 到 200 的整數（民國年，例如 112）')
+            return
+          }
+          const problem = check({ ...me, id: 'new', name: newName.trim(), studentYear: y })
+          if (problem) {
+            setError(problem)
+            return
+          }
+          setError(null)
+          mutation.mutate({ name: newName.trim(), year: y })
+          return
+        }
+        if (!picked) {
+          setError('請輸入姓名，從結果中選擇，或新增為新系友')
+          return
+        }
+        const problem = check(picked)
+        if (problem) {
+          setError(problem)
+          return
+        }
+        setError(null)
+        mutation.mutate({ existing: picked })
+      }}
+    >
+      <Label htmlFor={pickerId}>
+        {relationship
+          ? `把「${relationship.member.name}」改成`
+          : `新增${KIND_LABEL[kind]}（同家族）`}
+      </Label>
+      {newName === null ? (
+        <MemberPicker
+          id={pickerId}
+          value={picked}
+          onChange={setPicked}
+          familyId={me.familyId}
+          excludeIds={excludeIds}
+          onCreate={(name) => {
+            setPicked(null)
+            setNewName(name)
+          }}
+        />
+      ) : (
+        <div className="grid gap-2 rounded-md border bg-muted/40 p-3 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${pickerId}-name`}>新系友姓名</Label>
+            <Input
+              id={`${pickerId}-name`}
+              maxLength={50}
+              value={newName}
+              onChange={(e) => {
+                setNewName(e.target.value)
+              }}
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${pickerId}-year`}>級別</Label>
+            <Input
+              id={`${pickerId}-year`}
+              inputMode="numeric"
+              value={newYear}
+              onChange={(e) => {
+                setNewYear(e.target.value.replace(/\D/g, ''))
+              }}
+            />
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setNewName(null)
+            }}
+          >
+            改為搜尋既有系友
+          </Button>
+          <p className="text-xs text-muted-foreground sm:col-span-3">
+            會在{me.familyName}新增這位系友，並設為{KIND_LABEL[kind]}。
+          </p>
+        </div>
+      )}
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={mutation.isPending}>
+          {mutation.isPending ? (
+            <Loader2 className="animate-spin" />
+          ) : relationship ? (
+            <Check />
+          ) : (
+            <Plus />
+          )}
+          {relationship ? '確認修改' : '新增'}
+        </Button>
+        {relationship ? (
+          <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+            取消
+          </Button>
+        ) : null}
+      </div>
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+    </form>
+  )
+}
+
 function LinkList({
   kind,
   me,
@@ -276,25 +458,11 @@ function LinkList({
   links: MemberLink[]
 }) {
   const refresh = useRefresh()
-  const [picked, setPicked] = useState<PublicMember | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const title = kind === 'senior' ? '直屬學長姐' : '直屬學弟妹'
-  const pickerId = kind === 'senior' ? 'd-add-senior' : 'd-add-junior'
+  const [editing, setEditing] = useState<string | null>(null)
+  const [addKey, setAddKey] = useState(0)
+  const title = KIND_LABEL[kind]
+  const linkedIds = links.map((l) => l.member.id)
 
-  const add = useMutation({
-    mutationFn: (other: PublicMember) =>
-      kind === 'senior'
-        ? saveRelationship({ seniorId: other.id, juniorId: me.id })
-        : saveRelationship({ seniorId: me.id, juniorId: other.id }),
-    onSuccess: async () => {
-      toast.success(`已新增${title}`)
-      setPicked(null)
-      await refresh()
-    },
-    onError: (e) => {
-      setError(toUserMessage(e))
-    },
-  })
   const remove = useMutation({
     mutationFn: deleteRelationship,
     onSuccess: async () => {
@@ -302,7 +470,7 @@ function LinkList({
       await refresh()
     },
     onError: (e) => {
-      setError(toUserMessage(e))
+      toast.error(toUserMessage(e))
     },
   })
 
@@ -310,73 +478,80 @@ function LinkList({
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
+        <CardDescription>
+          有人回報「{me.name}的{kind === 'senior' ? '上' : '下'}直屬應該是某某」時，按「修改」換人；
+          若只是此人姓名打錯，點他的名字到他的編輯頁改姓名。
+        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         {links.length === 0 ? (
           <p className="text-sm text-muted-foreground">尚無{title}。</p>
         ) : (
-          <ul className="grid gap-1">
+          <ul className="grid gap-2">
             {links.map((l) => (
-              <li key={l.relationshipId} className="flex items-center justify-between gap-2">
-                <Link to={`/admin/members/${l.member.id}`} className="hover:underline">
-                  {l.member.name}
-                  <span className="ml-2 text-sm text-muted-foreground">
-                    {formatYear(l.member.student_year)}
-                  </span>
-                </Link>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive"
-                  aria-label={`移除與${l.member.name}的直屬關係`}
-                  disabled={remove.isPending}
-                  onClick={() => {
-                    if (window.confirm(`確定要移除與「${l.member.name}」的直屬關係嗎？`)) {
-                      remove.mutate(l.relationshipId)
-                    }
-                  }}
-                >
-                  <Trash2 />
-                  移除
-                </Button>
+              <li key={l.relationshipId} className="grid gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Link to={`/admin/members/${l.member.id}`} className="hover:underline">
+                    {l.member.name}
+                    <span className="ml-2 text-sm text-muted-foreground">
+                      {formatYear(l.member.student_year)}
+                    </span>
+                  </Link>
+                  <div className="flex gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`修改${title}${l.member.name}`}
+                      onClick={() => {
+                        setEditing(editing === l.relationshipId ? null : l.relationshipId)
+                      }}
+                    >
+                      <Pencil />
+                      修改
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive"
+                      aria-label={`移除與${l.member.name}的直屬關係`}
+                      disabled={remove.isPending}
+                      onClick={() => {
+                        if (window.confirm(`確定要移除與「${l.member.name}」的直屬關係嗎？`)) {
+                          remove.mutate(l.relationshipId)
+                        }
+                      }}
+                    >
+                      <Trash2 />
+                      移除
+                    </Button>
+                  </div>
+                </div>
+                {editing === l.relationshipId ? (
+                  <div className="rounded-md border p-3">
+                    <LinkEditor
+                      kind={kind}
+                      me={me}
+                      excludeIds={[me.id, ...linkedIds]}
+                      relationship={l}
+                      onDone={() => {
+                        setEditing(null)
+                      }}
+                    />
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>
         )}
-        <form
-          className="grid gap-2"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (!picked) {
-              setError('請先搜尋並選擇一位系友')
-              return
-            }
-            const problem =
-              kind === 'senior' ? relationshipProblem(picked, me) : relationshipProblem(me, picked)
-            if (problem) {
-              setError(problem)
-              return
-            }
-            setError(null)
-            add.mutate(picked)
+        <LinkEditor
+          key={addKey}
+          kind={kind}
+          me={me}
+          excludeIds={[me.id, ...linkedIds]}
+          onDone={() => {
+            setAddKey((k) => k + 1)
           }}
-        >
-          <Label htmlFor={pickerId}>新增{title}（同家族）</Label>
-          <MemberPicker
-            id={pickerId}
-            value={picked}
-            onChange={setPicked}
-            familyId={me.familyId}
-            excludeIds={[me.id, ...links.map((l) => l.member.id)]}
-          />
-          <div>
-            <Button type="submit" size="sm" disabled={add.isPending}>
-              {add.isPending ? <Loader2 className="animate-spin" /> : <Plus />}
-              新增
-            </Button>
-          </div>
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
-        </form>
+        />
       </CardContent>
     </Card>
   )

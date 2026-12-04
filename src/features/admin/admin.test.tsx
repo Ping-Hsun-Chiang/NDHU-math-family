@@ -24,10 +24,13 @@ vi.mock('@/features/admin/admin-api', async (importOriginal) => ({
   fetchAllFamilies: vi.fn(),
   fetchMemberLinks: vi.fn(),
   moveMemberFamily: vi.fn(),
+  saveRelationship: vi.fn(),
+  saveMember: vi.fn(),
 }))
 vi.mock('@/features/public/api', async (importOriginal) => ({
   ...(await importOriginal<typeof publicApi>()),
   fetchMembersByIds: vi.fn(),
+  fetchMembers: vi.fn(),
 }))
 
 const ADMIN_ID = 'c0000000-0000-4000-8000-0000000000ad'
@@ -146,6 +149,58 @@ describe('member edit page', () => {
       ],
     })
     vi.mocked(adminApi.moveMemberFamily).mockResolvedValue(PLAN)
+    vi.mocked(adminApi.saveRelationship).mockResolvedValue()
+    vi.mocked(adminApi.saveMember).mockResolvedValue('new-id')
+  })
+
+  it('replaces a direct senior with another existing member', async () => {
+    const user = userEvent.setup()
+    const OTHER = { ...ME, id: 's2', name: '王學姊', studentYear: 110, familyId: ROW.family_id }
+    vi.mocked(publicApi.fetchMembers).mockResolvedValue({
+      members: [OTHER],
+      total: 1,
+      page: 1,
+      pageSize: 8,
+    })
+    renderRoute(`/admin/members/${ME.id}`, { session: fakeSession(ADMIN_ID) })
+    await user.click(await screen.findByRole('button', { name: '修改直屬學長姐陳學長' }))
+    await user.type(screen.getByLabelText('把「陳學長」改成'), '王')
+    await user.click(await screen.findByRole('option', { name: /王學姊/ }))
+    await user.click(screen.getByRole('button', { name: '確認修改' }))
+    await waitFor(() => {
+      expect(adminApi.saveRelationship).toHaveBeenCalledWith({
+        id: 'e1',
+        seniorId: 's2',
+        juniorId: ME.id,
+      })
+    })
+  })
+
+  it('creates a new member as a direct junior', async () => {
+    const user = userEvent.setup()
+    vi.mocked(publicApi.fetchMembers).mockResolvedValue({
+      members: [],
+      total: 0,
+      page: 1,
+      pageSize: 8,
+    })
+    renderRoute(`/admin/members/${ME.id}`, { session: fakeSession(ADMIN_ID) })
+    await user.type(await screen.findByLabelText('新增直屬學弟妹（同家族）'), '新學弟')
+    await user.click(await screen.findByRole('button', { name: '新增「新學弟」為新系友' }))
+    expect(screen.getByLabelText('級別', { exact: true })).toHaveValue('112')
+    await user.click(screen.getAllByRole('button', { name: '新增' }).at(-1)!)
+    await waitFor(() => {
+      expect(adminApi.saveMember).toHaveBeenCalledWith(undefined, {
+        name: '新學弟',
+        student_year: 112,
+        family_id: ROW.family_id,
+      })
+    })
+    expect(adminApi.saveRelationship).toHaveBeenCalledWith({
+      id: undefined,
+      seniorId: ME.id,
+      juniorId: 'new-id',
+    })
   })
 
   it('shows direct seniors and juniors', async () => {

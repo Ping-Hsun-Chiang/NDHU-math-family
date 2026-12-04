@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Check, Search } from 'lucide-react'
+import { Check, Search, UserPlus } from 'lucide-react'
 import { useDeferredValue, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -17,6 +17,8 @@ interface MemberPickerProps {
   /** Members that cannot be chosen (e.g. yourself). */
   excludeIds?: readonly string[]
   placeholder?: string
+  /** When given, offers to create a new member with the typed name. */
+  onCreate?: (name: string) => void
 }
 
 /** Search-as-you-type picker over the public member directory. */
@@ -27,6 +29,7 @@ export function MemberPicker({
   familyId,
   excludeIds = [],
   placeholder = '輸入姓名搜尋',
+  onCreate,
 }: MemberPickerProps) {
   const [term, setTerm] = useState('')
   const deferred = useDeferredValue(term.trim())
@@ -110,6 +113,22 @@ export function MemberPicker({
         </ul>
       ) : deferred && results.isSuccess ? (
         <p className="text-sm text-muted-foreground">找不到符合的系友。</p>
+      ) : null}
+      {onCreate && deferred && results.isSuccess ? (
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              onCreate(deferred)
+              setTerm('')
+            }}
+          >
+            <UserPlus />
+            新增「{deferred}」為新系友
+          </Button>
+        </div>
       ) : null}
     </div>
   )
