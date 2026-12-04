@@ -41,7 +41,7 @@ async function latestCode(address, after) {
     )
     if (message) {
       const detail = await (await fetch(`${MAILPIT}/api/v1/message/${message.ID}`)).json()
-      const code = /\b(\d{6})\b/.exec(detail.Text)?.[1]
+      const code = /\b(\d{6,10})\b/.exec(detail.Text)?.[1]
       if (code) return code
     }
     await new Promise((r) => setTimeout(r, 500))

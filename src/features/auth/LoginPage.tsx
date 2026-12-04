@@ -21,7 +21,8 @@ import { useSession } from '@/features/auth/auth-context'
 import { safeNextPath } from '@/features/auth/redirect'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const CODE_PATTERN = /^\d{6}$/
+// Supabase sends 6–10 digit codes depending on the project's "Email OTP Length" setting.
+const CODE_PATTERN = /^\d{6,10}$/
 
 function authErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message.toLowerCase() : ''
@@ -121,7 +122,7 @@ export default function LoginPage() {
               event.preventDefault()
               const token = code.trim()
               if (!CODE_PATTERN.test(token)) {
-                setFieldError('驗證碼為 6 位數字')
+                setFieldError('驗證碼為 6 到 10 位數字')
                 return
               }
               setFieldError(null)
@@ -131,16 +132,16 @@ export default function LoginPage() {
             <CardContent className="grid gap-2">
               <p className="text-sm text-muted-foreground">
                 登入信已寄到 <span className="font-medium text-foreground">{email.trim()}</span>
-                。請用<strong>這個瀏覽器</strong>打開信中的登入連結；如果信中有 6
-                位數驗證碼，也可以直接輸入。
+                。請用<strong>這個瀏覽器</strong>打開信中的登入連結；如果信中有數字
+                驗證碼，也可以直接輸入。
               </p>
               <Label htmlFor="login-code">驗證碼（若信中有）</Label>
               <Input
                 id="login-code"
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                maxLength={6}
-                placeholder="123456"
+                maxLength={10}
+                placeholder="12345678"
                 value={code}
                 aria-invalid={fieldError ? true : undefined}
                 onChange={(e) => {

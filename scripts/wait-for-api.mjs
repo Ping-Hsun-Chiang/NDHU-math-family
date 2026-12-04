@@ -48,7 +48,7 @@ if (process.env.WAIT_FOR_MAIL_TEMPLATE === '1') {
       )
       if (message) {
         const detail = await (await fetch(`${MAILPIT}/api/v1/message/${message.ID}`)).json()
-        ready = /\b\d{6}\b/.test(detail.Text)
+        ready = /\b\d{6,10}\b/.test(detail.Text)
         if (!ready) break
       }
     }

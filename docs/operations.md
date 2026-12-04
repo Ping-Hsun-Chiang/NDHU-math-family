@@ -123,7 +123,7 @@ select id from auth.users where email = 'admin@example.com'
 on conflict do nothing;
 ```
 
-3. 到網站頁尾點「管理員登入」，輸入信箱，用信中的 6 位數驗證碼登入，就會進入管理後台。
+3. 到網站頁尾點「管理員登入」，輸入信箱，用信中的數字驗證碼登入，就會進入管理後台。
 
 ### 2. 新增第二位管理員 / 交接
 
