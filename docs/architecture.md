@@ -43,7 +43,7 @@ flowchart LR
 - 直屬雙方必須同家族。
 - 學長姐的級別必須早於學弟妹，同級不能互為直屬。
 - 不可重複、不可指向自己、不可形成循環。
-- 系友仍有直屬關係時，不能改家族；改級別不能破壞先後順序。
+- 系友仍有直屬關係時，不能單獨改家族，要用「搬移家族」：此系友與其所有下屬（學弟妹、學弟妹的學弟妹⋯）一起搬，與原家族學長姐的直屬會被移除，搬移前會先預覽；改級別不能破壞先後順序。
 - 刪除系友會一併刪除他的直屬關係。
 
 ## 3. 頁面
@@ -58,6 +58,7 @@ flowchart LR
 | `/feedback` | 資料更正 / 留言 | 否 |
 | `/login` | 管理員登入（頁尾連結） | — |
 | `/admin` | 管理後台：總覽、留言、系友、家族、直屬關係、匯入匯出與備份、操作紀錄 | 管理員 |
+| `/admin/members/:id` | 單一系友編輯：姓名與級別、搬移家族（連同下屬）、新增 / 移除直屬學長姐與學弟妹 | 管理員 |
 
 ## 4. 流程
 
@@ -73,7 +74,7 @@ sequenceDiagram
   W->>DB: 新增留言（只能新增，讀不回來）
   DB-->>A: 寄信通知（有設定 Resend 時）
   A->>W: 管理後台 → 留言
-  A->>W: 點「修改此人資料」直接修正
+  A->>W: 點「修改此人資料」→ 該系友編輯頁：改姓名級別、搬移家族、調整上下直屬
   A->>W: 標記為已處理
 ```
 
@@ -102,7 +103,7 @@ src/
   components/                        版面、共用元件、shadcn/ui
   lib/                               Supabase 用戶端、錯誤訊息、格式化
 supabase/
-  migrations/   6 支：schema、tables、rules、access、import_export、feedback_notification
+  migrations/   7 支：schema、tables、rules、access、import_export、feedback_notification、move_member_family
   tests/        pgTAP 資料庫測試
 e2e/            Playwright 端對端測試
 scripts/        示範資料產生、備份還原、滲透測試、API 就緒等待、404 頁

@@ -197,6 +197,74 @@ export async function deleteRelationship(id: string): Promise<void> {
   if (error) throw error
 }
 
+/** One member's direct seniors and juniors, with the relationship ids (for removing). */
+export interface MemberLink {
+  relationshipId: string
+  member: Pick<MemberRow, 'id' | 'name' | 'student_year' | 'family_id'>
+}
+
+export async function fetchMemberLinks(
+  memberId: string,
+): Promise<{ seniors: MemberLink[]; juniors: MemberLink[] }> {
+  if (!isUuid(memberId)) return { seniors: [], juniors: [] }
+  const supabase = getSupabase()
+  const cols = 'id, name, student_year, family_id'
+  const [up, down] = await Promise.all([
+    supabase
+      .from('relationships')
+      .select(`id, member:members!relationships_senior_id_fkey(${cols})`)
+      .eq('junior_id', memberId),
+    supabase
+      .from('relationships')
+      .select(`id, member:members!relationships_junior_id_fkey(${cols})`)
+      .eq('senior_id', memberId),
+  ])
+  if (up.error) throw up.error
+  if (down.error) throw down.error
+  const toLinks = (rows: { id: string; member: MemberLink['member'] }[]) =>
+    rows
+      .map((r) => ({ relationshipId: r.id, member: r.member }))
+      .sort(
+        (a, b) =>
+          a.member.student_year - b.member.student_year ||
+          a.member.name.localeCompare(b.member.name, 'zh-Hant'),
+      )
+  return { seniors: toLinks(up.data), juniors: toLinks(down.data) }
+}
+
+export interface MovePlan {
+  family: { id: string; name: string; position: number }
+  /** The member and everyone below them. */
+  moved: { id: string; name: string; student_year: number }[]
+  /** Links to seniors outside the moved group; they are removed by the move. */
+  removed: {
+    senior_id: string
+    senior_name: string
+    senior_year: number
+    junior_id: string
+    junior_name: string
+    junior_year: number
+  }[]
+}
+
+/**
+ * Moves a member and everyone below them to another family. With `dryRun`
+ * nothing is written and the result shows who would move and which links go.
+ */
+export async function moveMemberFamily(
+  memberId: string,
+  familyId: string,
+  dryRun: boolean,
+): Promise<MovePlan> {
+  const { data, error } = await getSupabase().rpc('admin_move_member_family', {
+    p_member_id: memberId,
+    p_family_id: familyId,
+    p_dry_run: dryRun,
+  })
+  if (error) throw error
+  return data as unknown as MovePlan
+}
+
 // ---------------------------------------------------------------------------
 // Feedback inbox
 // ---------------------------------------------------------------------------

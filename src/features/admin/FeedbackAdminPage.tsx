@@ -107,7 +107,7 @@ export default function FeedbackAdminPage() {
                           {member.name}（{formatYear(member.studentYear)}・{member.familyName}）
                         </Badge>
                         <Button asChild variant="link" size="sm" className="h-auto px-0">
-                          <Link to={`/admin/members?q=${encodeURIComponent(member.name)}`}>
+                          <Link to={`/admin/members/${member.id}`}>
                             <Pencil />
                             修改此人資料
                           </Link>

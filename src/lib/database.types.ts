@@ -229,6 +229,9 @@ isOneToOne: false
 "admin_import_batch":
 { Args: { "p_payload": Json }; Returns: Json
                            },
+"admin_move_member_family":
+{ Args: { "p_member_id": string; "p_family_id": string; "p_dry_run"?: boolean }; Returns: Json
+                           },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            }

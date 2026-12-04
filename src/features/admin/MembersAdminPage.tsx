@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowRightLeft, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { PageHeader } from '@/components/common/PageHeader'
@@ -167,6 +167,12 @@ export default function MembersAdminPage() {
                       >
                         <Pencil />
                         編輯
+                      </Button>
+                      <Button asChild variant="ghost" size="sm">
+                        <Link to={`/admin/members/${m.id}`}>
+                          <ArrowRightLeft />
+                          家族與直屬
+                        </Link>
                       </Button>
                       <Button
                         variant="ghost"

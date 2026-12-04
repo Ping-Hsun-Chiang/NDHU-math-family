@@ -20,6 +20,10 @@ vi.mock('@/features/admin/admin-api', async (importOriginal) => ({
   fetchFeedback: vi.fn(),
   setFeedbackStatus: vi.fn(),
   deleteFeedback: vi.fn(),
+  fetchMemberById: vi.fn(),
+  fetchAllFamilies: vi.fn(),
+  fetchMemberLinks: vi.fn(),
+  moveMemberFamily: vi.fn(),
 }))
 vi.mock('@/features/public/api', async (importOriginal) => ({
   ...(await importOriginal<typeof publicApi>()),
@@ -77,10 +81,100 @@ describe('admin area', () => {
     expect(await screen.findByText('林本人應該是 112 級')).toBeVisible()
     expect(screen.getByText('junior@example.test')).toBeVisible()
     expect(await screen.findByText(/林本人（111 級・數論家）/)).toBeVisible()
+    expect(screen.getByRole('link', { name: '修改此人資料' })).toHaveAttribute(
+      'href',
+      `/admin/members/${ME.id}`,
+    )
 
     await user.click(screen.getByRole('button', { name: '標記為已處理' }))
     await waitFor(() => {
       expect(adminApi.setFeedbackStatus).toHaveBeenCalledWith('fb-1', 'done', ADMIN_ID)
+    })
+  })
+})
+
+describe('member edit page', () => {
+  const FAMILIES: adminApi.FamilyRow[] = [1, 2].map((n) => ({
+    id: `f0000000-0000-4000-8000-00000000000${String(n)}`,
+    position: n,
+    name: `第 ${String(n)} 家`,
+    description: null,
+    created_at: '2026-12-01T00:00:00Z',
+    updated_at: '2026-12-01T00:00:00Z',
+  }))
+  const ROW: adminApi.MemberRow = {
+    id: ME.id,
+    name: ME.name,
+    student_year: 111,
+    family_id: FAMILIES[0]?.id ?? '',
+    created_at: '2026-12-01T00:00:00Z',
+    updated_at: '2026-12-01T00:00:00Z',
+  }
+  const PLAN: adminApi.MovePlan = {
+    family: { id: FAMILIES[1]?.id ?? '', name: '第 2 家', position: 2 },
+    moved: [
+      { id: ME.id, name: '林本人', student_year: 111 },
+      { id: 'j1', name: '黃學妹', student_year: 112 },
+    ],
+    removed: [
+      {
+        senior_id: 's1',
+        senior_name: '陳學長',
+        senior_year: 110,
+        junior_id: ME.id,
+        junior_name: '林本人',
+        junior_year: 111,
+      },
+    ],
+  }
+
+  beforeEach(() => {
+    vi.mocked(adminApi.fetchMemberById).mockResolvedValue(ROW)
+    vi.mocked(adminApi.fetchAllFamilies).mockResolvedValue(FAMILIES)
+    vi.mocked(adminApi.fetchMemberLinks).mockResolvedValue({
+      seniors: [
+        {
+          relationshipId: 'e1',
+          member: { id: 's1', name: '陳學長', student_year: 110, family_id: ROW.family_id },
+        },
+      ],
+      juniors: [
+        {
+          relationshipId: 'e2',
+          member: { id: 'j1', name: '黃學妹', student_year: 112, family_id: ROW.family_id },
+        },
+      ],
+    })
+    vi.mocked(adminApi.moveMemberFamily).mockResolvedValue(PLAN)
+  })
+
+  it('shows direct seniors and juniors', async () => {
+    renderRoute(`/admin/members/${ME.id}`, { session: fakeSession(ADMIN_ID) })
+    expect(await screen.findByRole('heading', { level: 1, name: '編輯：林本人' })).toBeVisible()
+    expect(screen.getByRole('link', { name: /陳學長/ })).toHaveAttribute(
+      'href',
+      '/admin/members/s1',
+    )
+    expect(screen.getByRole('link', { name: /黃學妹/ })).toHaveAttribute(
+      'href',
+      '/admin/members/j1',
+    )
+  })
+
+  it('previews a family move before applying it', async () => {
+    const user = userEvent.setup()
+    renderRoute(`/admin/members/${ME.id}`, { session: fakeSession(ADMIN_ID) })
+    await user.click(await screen.findByRole('combobox', { name: '搬到' }))
+    await user.click(await screen.findByRole('option', { name: '第 2 家' }))
+    await user.click(screen.getByRole('button', { name: '預覽搬移' }))
+
+    expect(await screen.findByText(/林本人（111 級）、黃學妹（112 級）/)).toBeVisible()
+    expect(screen.getByText(/陳學長（110 級）→ 林本人/)).toBeVisible()
+    expect(adminApi.moveMemberFamily).toHaveBeenLastCalledWith(ME.id, PLAN.family.id, true)
+
+    await user.click(screen.getByRole('button', { name: '確認搬移' }))
+    await waitFor(() => {
+      expect(adminApi.moveMemberFamily).toHaveBeenLastCalledWith(ME.id, PLAN.family.id, false)
     })
   })
 })

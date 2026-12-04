@@ -7,7 +7,10 @@ const MESSAGES: Record<string, string> = {
   FORBIDDEN: '只有管理員可以執行此操作。',
 
   // Data rules
-  MEMBER_FAMILY_HAS_RELATIONSHIPS: '此系友仍有直屬關係，請先刪除這些關係再變更家族。',
+  MEMBER_FAMILY_HAS_RELATIONSHIPS:
+    '此系友仍有直屬關係，請到此系友的編輯頁用「搬移家族」，會連同其下屬一起搬移。',
+  MEMBER_NOT_FOUND: '找不到這位系友，可能已被刪除。',
+  FAMILY_NOT_FOUND: '找不到這個家族。',
   MEMBER_YEAR_CONFLICT: '變更後的級別會使直屬學長姐不早於學弟妹。',
   REL_SELF: '不能將自己設為自己的直屬。',
   REL_MEMBER_NOT_FOUND: '直屬關係中的系友不存在。',
